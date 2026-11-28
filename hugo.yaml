@@ -67,6 +67,6 @@ menu:
       url: /wyde
       weight: 50
     - identifier: spark-shuffle
-      name: Spark Shuffle
+      name: Spark
       url: /spark-shuffle/
       weight: 60
