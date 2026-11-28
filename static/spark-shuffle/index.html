@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spark Shuffle Journey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work reference for a data engineer: calm, exact, nothing decorative
+   IDEA an engineering plate of a small cluster: storage, map tasks, local disks, reduce tasks, driver, as stations rows travel through
+   PICTURE the animated flow: row chips moving file → map task → shuffle file → reduce task → notebook, one step at a time
+   COLOUR stone ground, black ink, white panels; brick marks partition 0, cobalt marks partition 1
+   TYPE Schibsted Grotesk 800 for titles, Schibsted Grotesk for text
+   LAYOUT title and the example across the top, sticky step caption, five stations full width; under 900px the stations stack as bands */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e1);--mut:light-dark(#5a554e,#aaa39a);--pan:light-dark(#ffffff,#221f1c);--soft:light-dark(#f2f0ec,#1d1b18);--line:light-dark(#cbc6be,#3b3732);--p0:light-dark(#c8371e,#ef6d52);--p1:light-dark(#2350c2,#86a2f2);--code:light-dark(#efece7,#2b2824)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(26px,3.6vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3,h4{margin:0;line-height:1.1;letter-spacing:-.02em}
+h1{font-size:clamp(32px,4.4vw,50px);font-weight:800;text-wrap:balance;margin-bottom:14px}
+h2{font-size:clamp(26px,3vw,34px);font-weight:800;text-wrap:balance;margin-bottom:12px}
+h3{font-size:19px;font-weight:800;margin-bottom:8px}
+p{margin:0 0 12px;max-width:70ch}
+ul{margin:0 0 12px;padding-left:20px}
+li{margin-bottom:6px;max-width:70ch}
+a{color:inherit}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0;font-size:14px;line-height:1.5}
+pre code{background:none;padding:0;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:700;border-bottom:1.5px solid var(--ink)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.note{font-size:14px;color:var(--mut)}
+.lede{font-size:17px;color:var(--mut);max-width:58ch}
+.top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.ex{display:grid;gap:10px}
+.tabs2{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:10px}
+.mini{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:4px 6px 6px}
+.mini table{font-size:14px}
+.mini th,.mini td{padding:2px 8px}
+header.band{padding-bottom:18px}
+.mini caption{caption-side:top;text-align:left;font-weight:800;padding:4px 8px 2px}
+nav.scroll{display:flex;gap:6px;padding:0 max(5vw,16px) 6px;max-width:calc(1240px + 10vw);margin:0 auto}
+nav.scroll a{flex:none;text-decoration:none;padding:9px 14px;border:1px solid var(--line);border-radius:999px;font-size:14px;background:var(--pan)}
+nav.scroll a:hover{border-color:var(--ink)}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--pan);color:var(--ink);cursor:pointer}
+button:hover{background:var(--soft)}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--p1);outline-offset:2px}
+.stepper{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 12px;border-bottom:1.5px solid var(--ink);margin-bottom:14px}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.count{font-weight:700;font-size:14px;color:var(--mut);white-space:nowrap;margin-left:4px}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
+.dots button{min-height:0;width:32px;height:32px;padding:0;border-radius:50%;border:1.5px solid var(--line);font-size:13px;font-weight:700;color:var(--mut)}
+.dots button[aria-current=step]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#st-title{font-size:clamp(20px,2.3vw,27px);font-weight:800;margin:12px 0 6px;text-wrap:balance}
+#st-text{margin:0 0 6px;max-width:92ch}
+.prof{font-size:14px;color:var(--mut);margin:0}
+.prof b{color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--mut);margin:0 0 12px;align-items:center}
+.legend>span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:18px;height:18px;border-radius:4px;border:1.5px solid}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-items:start}
+.drv{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;background:var(--ink);color:var(--bg);border-radius:10px;padding:11px 16px;min-height:50px;font-size:15px}
+.drv b{font-weight:800}
+.drv code{background:color-mix(in srgb,var(--bg) 18%,transparent);color:inherit}
+.col{display:grid;gap:10px;align-content:start;position:relative}
+.col>h3{font-size:16px;margin:0;padding-bottom:6px;border-bottom:2px solid var(--line);color:var(--mut);transition:color .3s,border-color .3s}
+.col>h3 small{display:block;font-weight:500;font-size:13px;letter-spacing:0;margin-top:2px}
+.col.on>h3{color:var(--ink);border-color:var(--ink)}
+.col.r::before{content:"";position:absolute;left:-9px;top:0;bottom:0;border-left:2px dashed var(--mut)}
+.flow.wait .col.r::before{border-color:var(--p0);animation:blink .9s ease-in-out 3}
+@keyframes blink{50%{opacity:.15}}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;transition:opacity .4s,border-color .3s}
+.col.on .card{border-color:color-mix(in srgb,var(--ink) 50%,var(--line))}
+.card h4{font-size:14px;font-weight:800;margin-bottom:6px;display:flex;flex-wrap:wrap;gap:0 8px;justify-content:space-between;align-items:baseline}
+.card h4 em{font-style:normal;font-weight:500;color:var(--mut);font-size:13px;letter-spacing:0}
+.card.done{opacity:.5}
+.slot{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;align-content:flex-start}
+.sec{border:1px dashed var(--line);border-radius:6px;padding:4px 6px 6px;margin-top:6px}
+.lab{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mut);margin-bottom:4px}
+.sec.s0 .lab b{color:var(--p0)}
+.sec.s1 .lab b{color:var(--p1)}
+.sec .cnt,.idx{visibility:hidden}
+.flow.written .sec .cnt,.flow.written .idx{visibility:visible}
+.idx{font-size:13px;color:var(--mut);margin-top:6px;border-top:1px solid var(--line);padding-top:4px}
+.lane{margin-top:6px}
+.chip{display:inline-grid;align-content:center;min-width:66px;min-height:40px;padding:3px 9px;border:1.5px solid var(--ink);border-radius:4px;background:var(--pan);color:var(--ink);font-size:13px;line-height:1.15;transition:transform .75s cubic-bezier(.2,.75,.2,1),background-color .45s,border-color .45s,opacity .45s}
+.chip b{font-size:14px;font-weight:700;white-space:nowrap}
+.chip span{color:var(--mut);white-space:nowrap}
+.chip.cus{border-radius:999px;padding:3px 13px}
+.chip.pt.p0{border-color:var(--p0);background:color-mix(in srgb,var(--p0) 15%,var(--pan))}
+.chip.pt.p1{border-color:var(--p1);background:color-mix(in srgb,var(--p1) 15%,var(--pan))}
+.chip.rem{border-style:dashed;border-width:2px}
+.chip.join{border-width:2px}
+.chip.cnt b{font-size:16px}
+.chip.tot{background:var(--ink);color:var(--bg);min-width:88px}
+.chip.tot b{font-size:22px}
+.chip.tot span{color:inherit;opacity:.75}
+.chip.spent{opacity:.32}
+.chip.enter{animation:pop .5s cubic-bezier(.2,.8,.2,1) var(--d,0s) backwards}
+.chip.match{animation:hit .6s ease var(--d,0s) var(--n,1)}
+@keyframes pop{from{opacity:0;transform:scale(.5)}}
+@keyframes hit{45%{box-shadow:0 0 0 5px color-mix(in srgb,var(--ink) 28%,transparent)}}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.panel{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.panel p:last-child,.panel ul:last-child{margin-bottom:0}
+.sechead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 40px;align-items:end;margin-bottom:18px}
+.sechead p{margin:0}
+.spill{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:16px 0 6px}
+.spill .arr{font-size:22px;font-weight:800;color:var(--mut)}
+.box{border:1.5px solid var(--ink);border-radius:8px;background:var(--pan);height:156px;position:relative;overflow:hidden;padding:6px 8px}
+.box>.lab{position:relative;z-index:1;color:var(--ink);font-weight:700}
+.fill{position:absolute;left:0;right:0;bottom:0;height:0;background:color-mix(in srgb,var(--p0) 32%,var(--pan));animation:fill 9s linear infinite}
+.run{border:1.5px solid var(--p0);background:color-mix(in srgb,var(--p0) 15%,var(--pan));border-radius:4px;padding:6px 8px;font-size:13px;margin-top:6px;opacity:0}
+.run.a{animation:ra 9s linear infinite}
+.run.b{animation:rb 9s linear infinite}
+.run.c{animation:rc 9s linear infinite}
+.mg{display:grid;place-items:center;text-align:center;font-weight:700;font-size:14px;animation:mg 9s linear infinite}
+@keyframes fill{0%{height:0}22%{height:100%}23%{height:0}25%{height:0}47%{height:100%}48%{height:0}50%{height:0}72%{height:100%}73%{height:0}100%{height:0}}
+@keyframes ra{0%,22%{opacity:0}24%,92%{opacity:1}96%,100%{opacity:0}}
+@keyframes rb{0%,47%{opacity:0}49%,92%{opacity:1}96%,100%{opacity:0}}
+@keyframes rc{0%,72%{opacity:0}74%,92%{opacity:1}96%,100%{opacity:0}}
+@keyframes mg{0%,78%{opacity:.2}82%,92%{opacity:1}97%,100%{opacity:.2}}
+.pf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 18px}
+.pfn{background:var(--pan);border:1.5px solid var(--ink);border-radius:8px;padding:6px 10px;font-weight:700;font-size:14px}
+.pfn small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+.pf .arr{color:var(--mut);font-weight:800}
+.cut{align-self:stretch;border-left:2px dashed var(--p0);padding-left:8px;display:flex;align-items:center;font-size:13px;color:var(--p0);font-weight:700}
+.labg{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:22px;align-items:start}
+.ctl{display:grid;gap:12px}
+.ctl label{display:grid;gap:2px;font-weight:700;font-size:15px}
+.ctl label span{display:flex;justify-content:space-between;gap:8px}
+.ctl output{font-weight:500;color:var(--mut);white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
+select,input[type=number]{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--pan);color:var(--ink);width:100%}
+.chart{position:relative;height:300px;border-bottom:1.5px solid var(--ink)}
+.bars{position:absolute;inset:28px 0 0 0;display:flex;align-items:flex-end;gap:1px}
+.bars i{flex:1 1 0;min-height:2px;background:color-mix(in srgb,var(--ink) 45%,var(--pan));transition:height .3s}
+.bars i.sp{background:color-mix(in srgb,var(--p0) 50%,var(--pan))}
+.bars i.hot{background:var(--p0)}
+.mline{position:absolute;left:0;right:0;border-top:2px dashed var(--p1);pointer-events:none}
+.mline span{position:absolute;right:0;bottom:4px;font-size:13px;font-weight:700;color:var(--p1);background:var(--pan);padding:0 4px;white-space:nowrap}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:4px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px;margin:16px 0 10px}
+.fg{border-top:1.5px solid var(--ink);padding-top:6px;font-size:14px;color:var(--mut)}
+.fg b{display:block;font-size:clamp(22px,2.6vw,30px);font-weight:800;color:var(--ink);white-space:nowrap;line-height:1.15}
+.fg.hot b{color:var(--p0)}
+.verdict{font-weight:700}
+.hi{color:var(--p0)}
+.calc{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;align-items:start}
+.sums{font-size:15px}
+.sums li{max-width:none}
+.warn{border-left:3px solid var(--p0);padding:4px 0 4px 12px;margin:10px 0 0}
+.gb{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 14px}
+.gb .arr{font-weight:800;color:var(--mut)}
+.gb .chip{min-width:0}
+.dark{background:var(--ink);color:var(--bg)}
+.dark code{background:color-mix(in srgb,var(--bg) 18%,transparent);color:inherit}
+.dark ol{columns:2 340px;column-gap:40px;margin:0;padding-left:22px}
+.dark li{break-inside:avoid;margin-bottom:10px}
+footer{font-size:14px;color:var(--mut)}
+@media(max-width:900px){
+.top{grid-template-columns:minmax(0,1fr)}
+.flow{grid-template-columns:minmax(0,1fr);gap:22px}
+.col{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.col>h3{grid-column:1/-1}
+.col.r::before{left:0;right:0;top:-12px;bottom:auto;border-left:0;border-top:2px dashed var(--mut)}
+.labg,.calc,.sechead{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){.two,.three{grid-template-columns:minmax(0,1fr)}.spill{grid-template-columns:minmax(0,1fr)}.spill .arr{transform:rotate(90deg);justify-self:center}.box{height:120px}}
+@media(max-width:600px){
+.dots{display:none}
+.tabs2{grid-template-columns:minmax(0,1fr)}
+.cap{max-height:23vh;overflow:auto}
+#st-title{font-size:19px;margin-top:8px}
+.stepper{padding-top:8px}
+table{font-size:13px}
+th,td{padding:6px 4px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;border:0;padding:3px 0}
+.stack td::before{content:attr(data-l);font-weight:700;color:var(--mut)}
+}
+@media(prefers-reduced-motion:reduce){.chip{transition:none}.chip.enter,.chip.match,.flow.wait .col.r::before,.fill,.run,.mg{animation:none}.run{opacity:1}.fill{height:100%}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap top">
+<div>
+<h1>How a Spark shuffle moves your rows</h1>
+<p class="lede">Follow six orders and four customers through a sort-merge join and a count: from Parquet files, through map tasks and shuffle files on local disk, to reduce tasks and the number in your notebook.</p>
+<p class="note">Simplified example: 2 shuffle partitions and the rule <code>customer_id % 2</code> stand in for Spark's <code>hash(customer_id) % 64</code>. The <code>merge</code> hint forces a sort-merge join so the sort step is visible. Everything else follows the real mechanism.</p>
+</div>
+<div class="ex">
+<pre><code>customers.hint("merge") \
+    .join(orders, on="customer_id", how="left") \
+    .count()</code></pre>
+<div class="tabs2">
+<div class="mini"><table><caption>customers (1 file)</caption><thead><tr><th class="n">customer_id</th><th>name</th></tr></thead><tbody><tr><td class="n">42</td><td>Ann</td></tr><tr><td class="n">7</td><td>Bob</td></tr><tr><td class="n">18</td><td>Cara</td></tr><tr><td class="n">9</td><td>Dan</td></tr></tbody></table></div>
+<div class="mini"><table><caption>orders (2 files)</caption><thead><tr><th class="n">order_id</th><th class="n">customer_id</th><th class="n">file</th></tr></thead><tbody><tr><td class="n">101</td><td class="n">42</td><td class="n">1</td></tr><tr><td class="n">102</td><td class="n">7</td><td class="n">1</td></tr><tr><td class="n">103</td><td class="n">42</td><td class="n">1</td></tr><tr><td class="n">104</td><td class="n">7</td><td class="n">2</td></tr><tr><td class="n">105</td><td class="n">42</td><td class="n">2</td></tr><tr><td class="n">106</td><td class="n">18</td><td class="n">2</td></tr></tbody></table></div>
+</div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#walk">Walkthrough</a><a href="#terms">Terms</a><a href="#spill">Shuffle vs spill</a><a href="#profile">Query profile</a><a href="#skew">Skew lab</a><a href="#skewops">Skewed operations</a><a href="#groupby">groupBy</a><a href="#skewfix">Fixing skew</a><a href="#aqe">AQE</a><a href="#joins">Join strategies</a><a href="#sizing">Sizing</a><a href="#remember">Remember</a>
+</nav>
+
+<section class="band" id="walk" style="padding-top:18px">
+<div class="wrap">
+<div class="stepper">
+<div class="ctrl">
+<button id="prev" aria-label="Previous step">← Back</button>
+<button id="next" class="pri" aria-label="Next step">Next →</button>
+<button id="play">Play</button>
+<span class="count" id="cnt"></span>
+<div class="dots" id="dots" aria-label="Jump to step"></div>
+</div>
+<h2 id="st-title"></h2>
+<div class="cap"><p id="st-text"></p>
+<p class="prof" id="st-prof"></p></div>
+</div>
+
+<div class="legend">
+<span><span class="chip ord" style="min-height:30px"><b>#101</b></span>order row</span>
+<span><span class="chip cus" style="min-height:30px"><b>Ann</b></span>customer row</span>
+<span><span class="sw" style="border-color:var(--p0);background:color-mix(in srgb,var(--p0) 15%,var(--pan))"></span>shuffle partition 0</span>
+<span><span class="sw" style="border-color:var(--p1);background:color-mix(in srgb,var(--p1) 15%,var(--pan))"></span>shuffle partition 1</span>
+<span><span class="sw" style="border:2px dashed var(--ink)"></span>fetched over the network</span>
+</div>
+
+<div class="flow" id="flow">
+<div class="drv"><b>Driver</b><span id="drvt"></span></div>
+
+<div class="col" data-col="files">
+<h3>Storage<small>Parquet files in cloud storage</small></h3>
+<div class="card"><h4>orders file 1</h4><div class="slot" id="file-o1"></div></div>
+<div class="card"><h4>customers file</h4><div class="slot" id="file-c"></div></div>
+<div class="card"><h4>orders file 2</h4><div class="slot" id="file-o2"></div></div>
+</div>
+
+<div class="col" data-col="map">
+<h3>Map tasks<small>Stage A reads orders, stage B reads customers</small></h3>
+<div class="card" id="card-A1"><h4>Task A1 <em>worker 1</em></h4><div class="slot" id="task-A1"></div></div>
+<div class="card" id="card-B1"><h4>Task B1 <em>worker 1</em></h4><div class="slot" id="task-B1"></div></div>
+<div class="card" id="card-A2"><h4>Task A2 <em>worker 2</em></h4><div class="slot" id="task-A2"></div></div>
+</div>
+
+<div class="col" data-col="disk">
+<h3>Local disks<small>Shuffle files written by map tasks</small></h3>
+<div class="card"><h4>A1 shuffle file <em>worker 1 disk</em></h4>
+<div class="sec s0"><div class="lab"><b>partition 0</b><span class="cnt">2 rows</span></div><div class="slot" id="disk-A1-p0"></div></div>
+<div class="sec s1"><div class="lab"><b>partition 1</b><span class="cnt">1 row</span></div><div class="slot" id="disk-A1-p1"></div></div>
+<div class="idx">+ index file: where each partition starts</div></div>
+<div class="card"><h4>B1 shuffle file <em>worker 1 disk</em></h4>
+<div class="sec s0"><div class="lab"><b>partition 0</b><span class="cnt">2 rows</span></div><div class="slot" id="disk-B1-p0"></div></div>
+<div class="sec s1"><div class="lab"><b>partition 1</b><span class="cnt">2 rows</span></div><div class="slot" id="disk-B1-p1"></div></div>
+<div class="idx">+ index file: where each partition starts</div></div>
+<div class="card"><h4>A2 shuffle file <em>worker 2 disk</em></h4>
+<div class="sec s0"><div class="lab"><b>partition 0</b><span class="cnt">2 rows</span></div><div class="slot" id="disk-A2-p0"></div></div>
+<div class="sec s1"><div class="lab"><b>partition 1</b><span class="cnt">1 row</span></div><div class="slot" id="disk-A2-p1"></div></div>
+<div class="idx">+ index file: where each partition starts</div></div>
+</div>
+
+<div class="col r" data-col="r">
+<h3>Reduce tasks<small>Stage C, after the stage boundary</small></h3>
+<div class="card"><h4>Task R0 <em>worker 1 · partition 0</em></h4>
+<div class="lane"><div class="lab">customers</div><div class="slot" id="r0-cust"></div></div>
+<div class="lane"><div class="lab">orders</div><div class="slot" id="r0-ord"></div></div>
+<div class="lane"><div class="lab">output</div><div class="slot" id="r0-out"></div></div></div>
+<div class="card"><h4>Task R1 <em>worker 2 · partition 1</em></h4>
+<div class="lane"><div class="lab">customers</div><div class="slot" id="r1-cust"></div></div>
+<div class="lane"><div class="lab">orders</div><div class="slot" id="r1-ord"></div></div>
+<div class="lane"><div class="lab">output</div><div class="slot" id="r1-out"></div></div></div>
+</div>
+
+<div class="col" data-col="final">
+<h3>Final<small>Stage D, then the driver</small></h3>
+<div class="card"><h4>Task D <em>worker 1</em></h4><div class="slot" id="d-in"></div></div>
+<div class="card"><h4>Your notebook</h4><div class="slot" id="nb"></div></div>
+</div>
+</div>
+<div id="limbo" hidden></div>
+</div>
+</section>
+
+<section class="band" id="terms">
+<div class="wrap">
+<div class="sechead"><h2>The standard terms, mapped to the example</h2><p>Use these words when reading docs or the Spark UI. Databricks' query profile calls the write side <b>Sink</b> and the read side <b>Source</b>.</p></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Term</th><th>What it means</th><th>In the walkthrough</th></tr></thead>
+<tbody>
+<tr><td><b>Stage</b></td><td>A part of the plan that runs without moving rows between tasks. A shuffle ends one stage and starts the next.</td><td>A, B, C, D</td></tr>
+<tr><td><b>Task</b></td><td>One unit of work on one chunk of data, run on one core.</td><td>A1, B1, A2, R0, R1, D</td></tr>
+<tr><td><b>Executor / worker</b></td><td>On Databricks a worker is a machine, normally running one executor: the Spark process that owns the cores and runs tasks.</td><td>worker 1, worker 2</td></tr>
+<tr><td><b>Map task</b></td><td>A task before a shuffle: reads its input, writes shuffle output.</td><td>A1, B1, A2</td></tr>
+<tr><td><b>Reduce task</b></td><td>A task after a shuffle: reads shuffle output.</td><td>R0, R1</td></tr>
+<tr><td><b>Shuffle partition</b></td><td>One of the N groups rows are divided into. N is <code>spark.sql.shuffle.partitions</code>.</td><td>partition 0, partition 1</td></tr>
+<tr><td><b>Hash partitioning</b></td><td>The rule that picks a row's partition: <code>hash(key) % N</code>. Same rule on both sides of a join.</td><td><code>customer_id % 2</code></td></tr>
+<tr><td><b>Shuffle write</b> (Sink)</td><td>A map task writing its rows to its worker's local disk, grouped by partition.</td><td>Step 6</td></tr>
+<tr><td><b>Shuffle file</b></td><td>What one map task writes: one data file plus one index file.</td><td>A1, B1 and A2 shuffle files</td></tr>
+<tr><td><b>Shuffle block</b></td><td>One map task's rows for one partition: one section of a data file.</td><td>A1's partition 0: orders 101 and 103</td></tr>
+<tr><td><b>Shuffle read</b> (Source)</td><td>A reduce task fetching its partition's blocks from every map task: local disk if on the same worker, network if not.</td><td>Step 8</td></tr>
+<tr><td><b>Stage boundary</b></td><td>The wait between stages. Reduce tasks start only after every map task feeding them has finished.</td><td>Step 7</td></tr>
+<tr><td><b>Spill</b></td><td>An operator running out of its task's memory, parking sorted data on scratch disk and reading it back itself.</td><td>Didn't happen here</td></tr>
+<tr><td><b>Wave</b></td><td>One round of tasks filling every core. More tasks than cores means several waves.</td><td>1 wave</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:12px">"Bucketing" (<code>bucketBy</code>) is a different idea: a table layout written once to storage, so later joins on that key can skip the shuffle.</p>
+</div>
+</section>
+
+<section class="band" id="spill" style="background:var(--pan)">
+<div class="wrap">
+<div class="sechead"><h2>Shuffle files are planned. Spill is overflow.</h2><p>Both write to disk. What differs is why the data goes there and who reads it back.</p></div>
+<div class="two">
+<div class="panel" style="background:var(--bg)">
+<h3>Shuffle write</h3>
+<ul>
+<li>Happens at every exchange in the plan, however much memory you have.</li>
+<li>Read back by <b>other tasks</b> in the next stage, often on other workers.</li>
+<li>Goes to disk because the stages don't overlap: every reduce task needs a piece from every map task, so map output must be parked until the next stage reads it.</li>
+<li>Side benefit: a failed reduce task retries from the files without rerunning the map stage. The files aren't replicated, so if a worker dies, its map tasks are rerun.</li>
+<li>Reduce it by shuffling less data, or avoid it with a broadcast join.</li>
+</ul>
+</div>
+<div class="panel" style="background:var(--bg)">
+<h3>Spill</h3>
+<ul>
+<li>Happens only when an operator (sort, aggregate, join, the map-side buffer) outgrows its task's share of memory.</li>
+<li>Read back by the <b>same task</b>, then deleted. Pure overhead: extra write, read and serialisation.</li>
+<li>A task's share is roughly the executor's execution memory divided by the tasks running on it (between 1/2N and 1/N). It is per task, not per executor.</li>
+<li>Spark UI shows <b>Spill (Memory)</b>, the size in memory, and <b>Spill (Disk)</b>, the compressed size on disk.</li>
+<li>Fix with smaller partitions, more memory per task (fewer cores per executor, bigger nodes) or by fixing skew.</li>
+</ul>
+</div>
+</div>
+<h3 style="margin-top:26px">What a spilling sort looks like</h3>
+<div class="spill" aria-hidden="true">
+<div class="box"><div class="lab">task memory</div><div class="fill"></div></div>
+<div class="arr">→</div>
+<div class="box"><div class="lab">scratch disk</div><div class="run a">sorted run 1</div><div class="run b">sorted run 2</div><div class="run c">sorted run 3</div></div>
+<div class="arr">→</div>
+<div class="box mg">runs merged into one sorted stream</div>
+</div>
+<p class="note">The sort fills its memory, sorts what it holds, writes that sorted run to scratch disk and starts again. At the end it merges the runs. Same answer, with every row written and read an extra time.</p>
+</div>
+</section>
+
+<section class="band" id="profile">
+<div class="wrap">
+<div class="sechead"><h2>Where the stage boundary cuts a query profile</h2><p>One Shuffle node holds both halves: its Sink is the end of one stage, its Source is the start of the next. Names are from the Databricks query profile.</p></div>
+<div class="pf">
+<div class="pfn">Scan Table<small>reads storage</small></div><span class="arr">→</span>
+<div class="pfn">Shuffle<small>Sink: shuffle write</small></div>
+<div class="cut">stage boundary</div>
+<div class="pfn">Shuffle<small>Source: shuffle read</small></div><span class="arr">→</span>
+<div class="pfn">Sort<small>by join key</small></div><span class="arr">→</span>
+<div class="pfn">Join + Hash Aggregate<small>merge join, partial count</small></div>
+</div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Spark UI term</th><th>Databricks query profile</th><th>What it tells you</th></tr></thead>
+<tbody>
+<tr><td>Shuffle write</td><td>Sink – Num bytes written</td><td>Total data moved. Use it to size shuffle partitions.</td></tr>
+<tr><td>Shuffle partitions written</td><td>Sink – Number of partitions</td><td>The N in <code>hash(key) % N</code>.</td></tr>
+<tr><td>Map-side spill</td><td>Sink – Num bytes spilled to disk due to memory pressure</td><td>Should be 0. If not, map tasks are short of memory.</td></tr>
+<tr><td>Shuffle read</td><td>Source – Num bytes read</td><td>Matches bytes written, in total.</td></tr>
+<tr><td>Local / remote blocks</td><td>Source – Local blocks read / Remote blocks read</td><td>All local usually means everything ran on one node.</td></tr>
+<tr><td>Fetch wait</td><td>Source – Fetch wait time</td><td>Time reduce tasks spent waiting for blocks over the network.</td></tr>
+<tr><td>Partitions after AQE</td><td>AQEShuffleRead – Number of partitions</td><td>Fewer than written means AQE merged small partitions.</td></tr>
+<tr><td>Reduce-side spill</td><td>Spill metric on the Sort, Join or Aggregate node</td><td>Where big or skewed partitions show up. Not on the Shuffle node.</td></tr>
+<tr><td>Storage read</td><td>Bytes read on the Scan Table node</td><td>Compare with shuffle bytes, see below.</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:12px">Storage bytes are counted after file skipping and column pruning, but before row filters. Shuffle bytes are counted after filters, projection and any partial aggregation, in a different compression format, so the two rarely match. A <b>ColumnarToRow</b> node in verbose mode marks data leaving Photon's columnar format: harmless at the top of the plan, worth a look in the middle (often a UDF, or a forced sort-merge join).</p>
+</div>
+</section>
+
+<section class="band" id="skew" style="background:var(--pan)">
+<div class="wrap">
+<div class="sechead"><h2>Skew lab: more partitions don't shrink a hot key</h2><p>Every row with <code>customer_id = -1</code> hashes to the same partition. Change the settings and watch the brick bar. Sizes are shuffle bytes; the spill line assumes rows take about 3× their shuffle size once in memory.</p></div>
+<div class="labg">
+<div class="ctl">
+<label for="sz">Shuffle data<select id="sz"><option value="1024">1 GB</option><option value="10240" selected>10 GB</option><option value="102400">100 GB</option><option value="1048576">1 TB</option></select></label>
+<label for="np"><span>Shuffle partitions <output id="npo"></output></span><input type="range" id="np" min="8" max="200" step="8" value="64"></label>
+<label for="sk"><span>Rows with the hot key <output id="sko"></output></span><input type="range" id="sk" min="0" max="80" step="5" value="40"></label>
+<label for="mem"><span>Memory per task <output id="memo"></output></span><input type="range" id="mem" min="0.5" max="8" step="0.5" value="2"></label>
+</div>
+<div>
+<div class="chart"><div class="bars" id="bars"></div></div>
+<div class="axis"><span>partition 0</span><span>one bar per shuffle partition</span><span id="axn"></span></div>
+<div class="figs">
+<div class="fg">Typical partition<b id="f-typ"></b></div>
+<div class="fg hot">Hot-key partition<b id="f-hot"></b></div>
+<div class="fg">Reduce tasks that spill<b id="f-sp"></b></div>
+</div>
+<p class="verdict" id="f-v"></p>
+</div>
+</div>
+<p class="note">What does help: dropping a hot key that can't match, rewriting the join so AQE can split it, joining the hot key separately, or salting. See <a href="#skewfix">Fixing a skewed join</a>.</p>
+</div>
+</section>
+
+<section class="band" id="skewops">
+<div class="wrap">
+<div class="sechead"><h2>Which operations suffer from skew</h2><p>Skew hurts whenever a shuffle has to move full rows by key, so every row of a hot key lands in one task. A simple aggregate is the main case where it doesn't.</p></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Operation</th><th>Shuffles by</th><th>Hurt by a hot key?</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><b>Shuffled join</b> (sort-merge, shuffled hash)</td><td>Join key, both sides</td><td><b class="hi">Yes, heavily</b></td><td>Every row of both sides travels. One task gets every row of the hot key, then sorts or hashes them all.</td></tr>
+<tr><td><b>Broadcast join</b></td><td>Nothing</td><td>No</td><td>The big side is never regrouped by key. Each task joins its own input split against the broadcast copy.</td></tr>
+<tr><td><b>groupBy</b> with count, sum, min, max, avg</td><td>Grouping key</td><td>Rarely</td><td>Partial aggregation collapses the hot key to one row per map task before the shuffle.</td></tr>
+<tr><td><b>groupBy</b> with collect_list, collect_set, exact percentile</td><td>Grouping key</td><td><b class="hi">Yes</b></td><td>Every value has to reach one task. collect_set only removes exact duplicates.</td></tr>
+<tr><td><b>count(distinct)</b> per key</td><td>Key and value first, then key</td><td>Usually not</td><td>The first shuffle groups by key and value together, which spreads a hot key across tasks. The second moves one partial count per key per task.</td></tr>
+<tr><td><b>Window</b> with partitionBy(hot key)</td><td>Partition key, then a sort</td><td><b class="hi">Yes, heavily</b></td><td>There's no partial step: one task sorts and walks the whole window partition. A window with no partitionBy sends every row to a single task.</td></tr>
+<tr><td><b>orderBy</b> / sort</td><td>Ranges of the sort key, picked from a sample</td><td><b class="hi">Yes</b>, for one very common value</td><td>Range boundaries can't split a single value, so all its rows fall in one range.</td></tr>
+<tr><td><b>repartition(col)</b>, often before write.partitionBy</td><td>The column</td><td><b class="hi">Yes</b></td><td>All rows with the hot value go to one task, which also writes one huge file.</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:12px">Null keys are a classic hot key: every null hashes to the same partition. Skew can also happen without a shuffle: an unsplittable file, such as a large gzipped CSV, is read by a single task however many cores you have.</p>
+</div>
+</section>
+
+<section class="band" id="groupby" style="background:var(--pan)">
+<div class="wrap">
+<div class="sechead"><h2>Why groupBy shrugs off skew that hurts a join</h2><p>A count, sum, min, max or average can be partly computed before the shuffle. A join can't: it needs every individual row on both sides.</p></div>
+<div class="two">
+<div>
+<h3><code>orders.groupBy("customer_id").count()</code></h3>
+<div class="gb" aria-label="Map task rows collapse into partial counts before the shuffle">
+<span class="chip ord pt p1"><b>#1</b><span>cust -1</span></span><span class="chip ord pt p1"><b>#2</b><span>cust -1</span></span><span class="chip ord pt p1"><b>#3</b><span>cust -1</span></span><span class="chip ord pt p1"><b>#4</b><span>cust -1</span></span><span class="chip ord pt p0"><b>#5</b><span>cust 42</span></span>
+<span class="arr">→</span>
+<span class="chip cnt pt p1"><b>-1: 4</b><span>partial count</span></span><span class="chip cnt pt p0"><b>42: 1</b><span>partial count</span></span>
+</div>
+<p>Each map task first builds a small hash table of <code>customer_id → running count</code>. However many <code>-1</code> rows a task reads, it writes <b>one</b> row for <code>-1</code>. The hot partition receives one small row per map task, and the reduce task adds them up.</p>
+</div>
+<div>
+<h3>The join from the walkthrough</h3>
+<p>Every order must meet its customer as a whole row, so nothing can be collapsed before the shuffle. Ten million <code>-1</code> rows on the map side are ten million rows in one reduce task.</p>
+<p>Aggregates that must keep every value, such as <code>collect_list</code>, behave more like the join than like the count.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="skewfix">
+<div class="wrap">
+<div class="sechead"><h2>Fixing a skewed join</h2><p>AQE splits a skewed partition only on the side whose rows the join must keep. When the hot key is on the other side, rewrite the join so the skew disappears or lands where it can be split.</p></div>
+<div class="two">
+<div>
+<h3>Why AQE can't split the other side</h3>
+<p>Splitting a partition into pieces means copying the matching rows of the other side to every piece. Take <code>customers.join(orders, "customer_id", "left")</code> with the hot key in orders. If AQE cut the hot orders partition into 3 pieces, each customer in it would go to 3 tasks. A customer with matches in only one piece would come out once with its orders and twice more as a null row. So in a left join only the left side can be split.</p>
+</div>
+<div>
+<div class="scroll"><table>
+<thead><tr><th>Join type</th><th>AQE can split</th></tr></thead>
+<tbody>
+<tr><td>inner, cross</td><td>either side</td></tr>
+<tr><td>left outer, left semi, left anti</td><td>left side only</td></tr>
+<tr><td>right outer</td><td>right side only</td></tr>
+<tr><td>full outer</td><td>neither</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:8px">Open-source defaults: a partition counts as skewed when it is over 5× the median (<code>skewedPartitionFactor</code>) and over 256 MB (<code>skewedPartitionThresholdInBytes</code>).</p>
+</div>
+</div>
+<p style="margin-top:18px">Four fixes for <code>customers.join(orders, "customer_id", "left")</code> with the hot key in orders, from simplest to most involved:</p>
+<div class="two">
+<div class="panel"><h3>1. Drop hot keys that can't match</h3><p>Placeholders such as <code>-1</code>, <code>0</code> or <code>'unknown'</code> often have no row on the kept side. Orders that match no customer are thrown away by this join anyway, so filtering them first changes nothing except the skew, which disappears.</p>
+<pre><code>orders_clean = orders.filter("customer_id != -1")
+result = customers.join(orders_clean,
+                        "customer_id", "left")</code></pre></div>
+<div class="panel"><h3>2. Rewrite as inner join plus anti join</h3><p>A left join is the inner join plus the kept rows with no match. AQE can split either side of an inner join, and Spark can broadcast either side of it. The anti join only needs the distinct keys of orders, which collapses the hot key to one row.</p>
+<pre><code>matched   = customers.join(orders, "customer_id")
+keys      = orders.select("customer_id").distinct()
+unmatched = customers.join(keys, "customer_id",
+                           "left_anti")
+result    = matched.unionByName(
+                unmatched, allowMissingColumns=True)</code></pre></div>
+<div class="panel"><h3>3. Join the hot key separately</h3><p>Take the hot key's rows out of both sides and join them against a broadcast of the small customer slice. Every customer with a hot key has orders, so an inner join returns the same rows as a left join there. Join everything else normally, then union.</p>
+<pre><code>from pyspark.sql import functions as F
+key     = F.col("customer_id")
+is_hot  = key.isin(-1)
+not_hot = ~is_hot | key.isNull()   # keep null keys
+c_hot   = F.broadcast(customers.filter(is_hot))
+hot  = orders.filter(is_hot) \
+           .join(c_hot, "customer_id")
+rest = customers.filter(not_hot) \
+           .join(orders.filter(not_hot),
+                 "customer_id", "left")
+result = rest.unionByName(hot)</code></pre></div>
+<div class="panel"><h3>4. Salt the hot key</h3><p>Give each order a random salt from 0 to N−1, copy each customer N times (one per salt), and join on key plus salt. The hot key is spread over N tasks. This is only correct for an inner join, because in a left join the copies would produce extra null rows. Use it as the inner half of fix 2.</p>
+<pre><code>N = 16
+salts = spark.range(N).select(
+            F.col("id").cast("int").alias("salt"))
+o = orders.withColumn(
+        "salt", (F.rand() * N).cast("int"))
+c = customers.crossJoin(salts)
+matched = c.join(o, ["customer_id", "salt"]) \
+           .drop("salt")</code></pre></div>
+</div>
+<p class="note" style="margin-top:14px">Salting copies the other side N times, so in practice people salt only the hot keys. After any rewrite, compare row counts with the original join on a sample.</p>
+</div>
+</section>
+
+<section class="band" id="aqe" style="background:var(--pan)">
+<div class="wrap">
+<div class="sechead"><h2>AQE acts at the stage boundary</h2><p>Once every map task has reported its block sizes, Adaptive Query Execution re-plans the next stage with real numbers instead of estimates.</p></div>
+<div class="three">
+<div class="panel" style="background:var(--bg)"><h3>Merge small partitions</h3><p>Neighbouring partitions are combined up to a target size (<code>advisoryPartitionSizeInBytes</code>, 64 MB in open-source Spark), the same way on both sides of a join so the pairs stay aligned.</p><p class="note">For example, 64 partitions written, 5 read.</p></div>
+<div class="panel" style="background:var(--bg)"><h3>Split a skewed partition</h3><p>A partition far bigger than the median is cut into pieces, and the matching rows on the other side are copied to each piece. It only splits a side it's allowed to: for a left join, only the left side.</p><p class="note"><a href="#skewfix">Which side can be split, and why</a></p></div>
+<div class="panel" style="background:var(--bg)"><h3>Switch the join</h3><p>If one side turns out small after its shuffle, a sort-merge join becomes a broadcast join.</p><p class="note">A join hint such as <code>merge</code> overrides it.</p></div>
+</div>
+<p class="note" style="margin-top:14px">AQE can merge ordinary partitions but not split them, so when you set <code>spark.sql.shuffle.partitions</code> by hand, err high. On Databricks, <code>auto</code> does this for you.</p>
+</div>
+</section>
+
+<section class="band" id="joins">
+<div class="wrap">
+<div class="sechead"><h2>Join strategies: which ones shuffle</h2><p>Spark uses a hint if you give one, broadcasts a side under the size threshold, and otherwise picks sort-merge (open-source Spark) or, often, shuffled hash (Databricks with Photon).</p></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Strategy</th><th>Shuffle?</th><th>Best for</th><th>Watch out for</th><th>Hint</th></tr></thead>
+<tbody>
+<tr><td><b>Broadcast hash join</b></td><td>No. The small side is copied to every executor</td><td>One small side. Open-source threshold: <code>autoBroadcastJoinThreshold</code>, 10 MB</td><td>The small side must fit in memory on every executor. In an outer join, only the side that isn't kept can be broadcast</td><td><code>broadcast</code></td></tr>
+<tr><td><b>Shuffled hash join</b></td><td>Yes, both sides</td><td>One side clearly smaller per partition. Often preferred by Photon</td><td>The build side's partition is held as a hash table; skew on that side hurts most</td><td><code>shuffle_hash</code></td></tr>
+<tr><td><b>Sort-merge join</b></td><td>Yes, both sides, then a sort</td><td>Two large sides. Open-source default; the sort can spill, so it degrades gracefully</td><td>Big or skewed partitions mean big sorts and spill</td><td><code>merge</code></td></tr>
+<tr><td><b>Broadcast nested loop</b></td><td>No. One side broadcast</td><td>Non-equi conditions (<code>&lt;</code>, <code>BETWEEN</code>) with one small side</td><td>Compares every pair of rows</td><td>none</td></tr>
+<tr><td><b>Cartesian product</b></td><td>Yes</td><td>Cross joins; non-equi joins with no small side</td><td>Output is rows × rows</td><td><code>shuffle_replicate_nl</code></td></tr>
+</tbody></table></div>
+<div class="two" style="margin-top:20px">
+<div class="panel"><h3>Sort-merge, per reduce task</h3><p>Sort both sides by key, then walk two pointers down the sorted lists, outputting matches. Costs a sort of both sides; handles any size because sorting can spill.</p></div>
+<div class="panel"><h3>Shuffled hash, per reduce task</h3><p>Load the smaller side into a hash table (build), then stream the bigger side and look each key up (probe). No sort. With the hot key on the probe side, each <code>-1</code> row is one cheap lookup.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="sizing" style="background:var(--pan)">
+<div class="wrap">
+<div class="sechead"><h2>Sizing shuffle partitions</h2><p>Partition count comes from the data. Parallelism comes from the cluster. The default of 200 ignores both: 920 MB ÷ 200 is 4.6 MB per task, 2 TB ÷ 200 is 10 GB per task.</p></div>
+<div class="calc">
+<div class="ctl">
+<label for="cs">Shuffle data (GB)<input type="number" id="cs" min="1" step="1" value="5120"></label>
+<label for="ce">Executors<input type="number" id="ce" min="1" step="1" value="50"></label>
+<label for="cc">Cores per executor<input type="number" id="cc" min="1" step="1" value="8"></label>
+<label for="cm">Executor memory (GB)<input type="number" id="cm" min="1" step="1" value="64"></label>
+<label for="ct">Target per partition<select id="ct"><option value="128" selected>128 MB</option><option value="200">200 MB</option><option value="256">256 MB</option><option value="512">512 MB</option></select></label>
+</div>
+<div>
+<div class="figs" style="margin-top:0">
+<div class="fg">Shuffle partitions<b id="c-n"></b></div>
+<div class="fg">Cores<b id="c-c"></b></div>
+<div class="fg">Waves<b id="c-w"></b></div>
+<div class="fg">Memory per task<b id="c-m"></b></div>
+</div>
+<ol class="sums" id="c-s"></ol>
+<div id="c-x"></div>
+</div>
+</div>
+<p class="note" style="margin-top:14px">Use the shuffle size (Sink bytes written from a previous run), not the table size. Rows often grow 2–5× once deserialised, which is why the memory check uses 3×.</p>
+</div>
+</section>
+
+<section class="band dark" id="remember">
+<div class="wrap">
+<h2>Ten things to keep</h2>
+<ol>
+<li>A shuffle exists because rows that must meet are in different tasks.</li>
+<li>Map tasks give every row a shuffle partition with <code>hash(key) % N</code>, using the same rule on both sides.</li>
+<li>Each map task writes one data file and one index file to its worker's local disk, grouped by partition.</li>
+<li>After the write, rows are only labelled. They meet at the read, when each reduce task fetches its partition from every map task.</li>
+<li>A stage can't start until every map task feeding it has finished. AQE re-plans at that moment.</li>
+<li>Shuffle write always hits disk. Spill is extra, and only happens when a task runs out of memory.</li>
+<li>Spill shows on the operator that overflowed (Sort, Join, Aggregate), not on the Shuffle node.</li>
+<li>Skew is one key's rows all landing in one partition. More partitions don't shrink it: filter, salt, broadcast, or let AQE split it.</li>
+<li>groupBy pre-aggregates before the shuffle. A join has to ship every row.</li>
+<li>Size partitions at about 100–200 MB of shuffle data and at least 2–3× your cores. In Databricks, Sink is shuffle write and Source is shuffle read.</li>
+</ol>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<p>Simplifications: Spark uses Murmur3 hashing, not <code>% 2</code>. Open-source Spark skips the in-buffer partition sort when there are few partitions (≤ 200) and no map-side aggregation, writing one file per partition and concatenating them. Photon and Databricks serverless have their own shuffle implementations but follow the same write, wait, read pattern. Real tasks read in batches of thousands of rows, not one row at a time.</p>
+<p><a href="/posts/">← More posts on Wenshuo's Site</a></p>
+</div>
+</footer>
+
+<script>
+{
+const CH=[
+['o101','ord','#101','cust 42',0],['o102','ord','#102','cust 7',1],['o103','ord','#103','cust 42',0],
+['o104','ord','#104','cust 7',1],['o105','ord','#105','cust 42',0],['o106','ord','#106','cust 18',0],
+['cAnn','cus','Ann','cust 42',0],['cBob','cus','Bob','cust 7',1],['cCara','cus','Cara','cust 18',0],['cDan','cus','Dan','cust 9',1],
+['jC106','join','Cara · #106','cust 18',0],['jA101','join','Ann · #101','cust 42',0],['jA103','join','Ann · #103','cust 42',0],['jA105','join','Ann · #105','cust 42',0],
+['jB102','join','Bob · #102','cust 7',1],['jB104','join','Bob · #104','cust 7',1],['jDn','join','Dan · null','cust 9',1],
+['n0','cnt','4 rows','R0 count',0],['n1','cnt','3 rows','R1 count',1],['tot','tot','7','count()',-1]
+];
+const F={'file-o1':['o101','o102','o103'],'file-c':['cAnn','cBob','cCara','cDan'],'file-o2':['o104','o105','o106']};
+const B={'task-A1':['o101','o102','o103'],'task-B1':['cAnn','cBob','cCara','cDan'],'task-A2':['o104','o105','o106']};
+const BS={'task-A1':['o101','o103','o102'],'task-B1':['cAnn','cCara','cBob','cDan'],'task-A2':['o105','o106','o104']};
+const D={'disk-A1-p0':['o101','o103'],'disk-A1-p1':['o102'],'disk-B1-p0':['cAnn','cCara'],'disk-B1-p1':['cBob','cDan'],'disk-A2-p0':['o105','o106'],'disk-A2-p1':['o104']};
+const R={'r0-cust':['cAnn','cCara'],'r0-ord':['o101','o103','o105','o106'],'r1-cust':['cBob','cDan'],'r1-ord':['o102','o104']};
+const RS={'r0-cust':['cCara','cAnn'],'r0-ord':['o106','o101','o103','o105'],'r1-cust':['cBob','cDan'],'r1-ord':['o102','o104']};
+const J=Object.assign({},RS,{'r0-out':['jC106','jA101','jA103','jA105'],'r1-out':['jB102','jB104','jDn']});
+const PC=Object.assign({},RS,{'r0-out':['jC106','jA101','jA103','jA105','n0'],'r1-out':['jB102','jB104','jDn','n1']});
+const S2=Object.assign({},J,{'d-in':['n0','n1']});
+const FIN=Object.assign({},S2,{'nb':['tot']});
+const REM=['o105','o106','o102','cBob','cDan'];
+const MD={cCara:[0,1],o106:[0,1],cAnn:[.7,3],o101:[.7,1],o103:[1.4,1],o105:[2.1,1],cBob:[0,2],o102:[0,1],o104:[.7,1],cDan:[1.4,1]};
+const OD={jC106:.3,jA101:1,jA103:1.7,jA105:2.4,jB102:.3,jB104:1,jDn:1.7};
+const P='<b>In the query profile:</b> ';
+const STEPS=[
+{t:'Rows that must meet are in different files',on:['files'],place:F,
+d:'Holds the plan. Nothing has run yet, because <code>.join()</code> is lazy.',
+x:'Ann is customer 42. Her orders 101 and 103 are in orders file 1, order 105 is in orders file 2, and her name is in the customers file. Different files are read by different tasks, and a task can only join rows it holds. So before any joining, Spark has to bring every row with the same <code>customer_id</code> to the same task. That is what the shuffle does.'},
+{t:'The driver plans stages before anything runs',on:[],place:F,
+d:'Plan → A: scan orders, shuffle write · B: scan customers, shuffle write · C: shuffle read, sort, merge join, partial count, shuffle write · D: final count',
+x:'<code>.count()</code> is an action, so the driver turns your code into a physical plan, picks a sort-merge join because of the hint, and cuts the plan into stages wherever an Exchange (a shuffle) appears. Stages A and B don\'t depend on each other, so they can run at the same time. Stage C must wait for both.'},
+{t:'One map task per input file',on:['files','map'],place:B,
+d:'Scheduling 3 map tasks on free cores: A1 and B1 on worker 1, A2 on worker 2',
+x:'The driver cuts the input into chunks of about 128 MB (<code>spark.sql.files.maxPartitionBytes</code>) and sends one task per chunk to a free core. Each file here is one chunk, so there are three map tasks. A task doesn\'t load the table into memory: it streams through its file a batch at a time, reading only the columns the query needs. Which worker gets which task is simply wherever a core was free.',
+p:'Scan Table node'},
+{t:'Hash partitioning gives every row a shuffle partition',on:['map'],place:B,
+d:'Map tasks running',
+x:'For each row, the map task computes <code>hash(customer_id) % N</code>, where N is <code>spark.sql.shuffle.partitions</code>. Here N = 2 and the rule is <code>customer_id % 2</code>: customers 42 and 18 go to partition 0, customers 7 and 9 to partition 1. Both tables use the same rule, so Ann\'s name and all three of her orders get partition 0, whichever file they came from. Nothing has moved between tasks yet.'},
+{t:'Each map task groups its rows by partition',on:['map'],place:BS,
+d:'Map tasks running',
+x:'Rows collect in a buffer in the task\'s share of execution memory, so they can be written in big sequential chunks. Before writing, the task sorts the buffer by <b>partition number only</b>. Inside a partition, rows keep the order they were read: A2 keeps #105 (customer 42) ahead of #106 (customer 18). Sorting by key, if needed, happens after the shuffle. If the buffer outgrows the task\'s memory, the task sorts what it has, writes it to scratch disk and carries on. That is map-side spill.',
+p:'Shuffle node, Sink – Num bytes spilled to disk due to memory pressure'},
+{t:'Shuffle write: one data file and one index file per map task',on:['disk'],place:D,
+d:'Map status received → A1: p0 2 rows, p1 1 · B1: p0 2, p1 2 · A2: p0 2, p1 1',
+x:'Each map task writes to the <b>local disk of the worker it ran on</b>: a data file with partition 0\'s rows, then partition 1\'s, plus an index file recording where each section starts. One map task\'s section for one partition is a <b>shuffle block</b>. Each task then reports its block sizes to the driver. Ann\'s rows are still in three different files, but every one of them is in partition 0.',
+p:'Shuffle node, Sink – Num bytes written'},
+{t:'Stage boundary: everyone waits',on:['r'],place:D,
+d:'All 3 map tasks finished · real sizes: partition 0 = 6 rows, partition 1 = 4 rows · launching 2 reduce tasks',
+x:'Stage C can\'t start until <b>every</b> map task in stages A and B has finished, because any of them might hold rows for any partition. Now the driver knows the real size of every block, and this is where AQE re-plans: it can merge small partitions, split a skewed one or switch to a broadcast join. With 64 small partitions, for example, AQE might read them as 5.',
+p:'AQEShuffleRead – Number of partitions'},
+{t:'Shuffle read: each reduce task collects its partition from every map task',on:['disk','r'],place:R,
+d:'Telling R0 and R1 where their blocks are',
+x:'R0 owns partition 0. It asks the driver where partition 0\'s blocks are, then fetches them from A1, B1 and A2. Blocks on its own worker are read from local disk; blocks on the other worker come over the network (dashed). <b>Only now does one task hold every row for customers 42 and 18 from both tables.</b> The shuffle files stay on disk until Spark cleans them up.',
+p:'Shuffle node, Source – Local blocks read / Remote blocks read'},
+{t:'Sort by customer_id',on:['r'],place:RS,
+d:'Reduce tasks running',
+x:'A sort-merge join needs both sides in key order. R0 sorts its customers (Cara 18, then Ann 42) and its orders (18, 42, 42, 42). R1\'s rows happen to be in order already. This is where reduce-side spill happens: if a partition is bigger than the task\'s memory, the sort writes sorted runs to scratch disk and merges them. A skewed partition hits this hardest.',
+p:'Sort node'},
+{t:'Merge join: two pointers walk down the sorted lists',on:['r'],place:J,
+d:'Reduce tasks running',
+x:'Each task moves a pointer down its customers and another down its orders. Keys match: output a joined row. Keys differ: advance the pointer with the smaller key. Neither pointer ever moves back. Dan has no orders, so the left join keeps him with nulls. No task talks to another, because each already holds everything for its keys.',
+p:'Join node (Photon fuses it with the next Hash Aggregate)'},
+{t:'Partial count inside each task',on:['r'],place:PC,
+d:'Reduce tasks running',
+x:'Joined rows aren\'t written anywhere. They flow straight into the next operator in the same task: a partial count. R0 counts 4 rows, R1 counts 3. Nobody has the total yet, because the rows are spread across tasks again.',
+p:'Left Outer Join, Hash Aggregate node: one output row per task'},
+{t:'A second, tiny shuffle',on:['r','final'],place:S2,
+d:'Launching task D for the final count',
+x:'To add the counts up, they must be in one place. Each reduce task shuffle-writes its single row into one partition, and task D in stage D shuffle-reads it. Same mechanism as before, just one row per task.',
+p:'the small Shuffle node near the top, with as many rows as reduce tasks'},
+{t:'Final count goes to the driver',on:['final'],place:FIN,
+d:'Result received: 7',
+x:'Task D adds 4 + 3 = 7 and sends one row to the driver, converted from Photon\'s columnar format to a row on the way. That\'s the number in your notebook.',
+p:'Hash Aggregate → Result Query Stage'},
+{t:'The same journey at real scale',on:[],place:FIN,
+d:'At scale: thousands of map tasks, hundreds of shuffle partitions, many reduce tasks per worker',
+x:'Real jobs take exactly this path with millions of rows and hundreds of shuffle partitions. Now suppose 40% of orders carry a placeholder <code>customer_id = -1</code>. Every one of those rows, in every file, hashes to the same partition, so one reduce task collects them all while the others get a normal share. That task does the biggest sort and the longest merge, and the whole stage waits for it. That is skew. Try it in the skew lab below.'}
+];
+const last=STEPS.length-1;
+const $=id=>document.getElementById(id);
+const flow=$('flow'),limbo=$('limbo');
+const chips=new Map();
+CH.forEach(([id,t,l,s,p])=>{const e=document.createElement('div');e.innerHTML='<b>'+l+'</b><span>'+s+'</span>';chips.set(id,{el:e,t:t,base:'chip '+t+(p>=0?' p'+p:'')});limbo.appendChild(e);});
+const dots=$('dots');
+dots.innerHTML=STEPS.map((s,i)=>'<button type="button" data-i="'+i+'" aria-label="Step '+(i+1)+': '+s.t.replace(/"/g,'&quot;')+'">'+(i+1)+'</button>').join('');
+const rm=matchMedia('(prefers-reduced-motion: reduce)');
+let cur=-1,timer=null;
+function go(n){
+n=Math.max(0,Math.min(last,n));
+const s=STEPS[n],anim=cur>=0&&!rm.matches;
+const before=new Map();
+chips.forEach((c,id)=>{c.el.style.transitionDelay='';before.set(id,c.el.parentElement===limbo?null:c.el.getBoundingClientRect());});
+const placed=new Set();
+Object.keys(s.place).forEach(slot=>{const box=$(slot);s.place[slot].forEach(id=>{box.appendChild(chips.get(id).el);placed.add(id);});});
+chips.forEach((c,id)=>{if(!placed.has(id))limbo.appendChild(c.el);});
+chips.forEach((c,id)=>{
+const e=c.el,base=c.t==='ord'||c.t==='cus';let k=c.base;
+if(!base||n>=3)k+=' pt';
+if(n===7&&REM.indexOf(id)>=0)k+=' rem';
+if((base||c.t==='join')&&n>=10)k+=' spent';
+if(c.t==='cnt'&&n>=12)k+=' spent';
+e.style.removeProperty('--d');e.style.removeProperty('--n');
+if(n===9&&MD[id]){k+=' match';e.style.setProperty('--d',MD[id][0]+'s');e.style.setProperty('--n',MD[id][1]);}
+if(n===9&&OD[id]!==undefined)e.style.setProperty('--d',OD[id]+'s');
+if(anim&&placed.has(id)&&!before.get(id))k+=' enter';
+e.className=k;
+});
+if(anim){
+const moved=[];
+chips.forEach((c,id)=>{const b=before.get(id);if(!b||!placed.has(id))return;const a=c.el.getBoundingClientRect();const dx=b.left-a.left,dy=b.top-a.top;if(Math.abs(dx)>.5||Math.abs(dy)>.5){c.el.style.transition='none';c.el.style.transform='translate('+dx+'px,'+dy+'px)';moved.push(c.el);}});
+void flow.offsetWidth;
+moved.forEach((e,i)=>{e.style.transition='';e.style.transitionDelay=(i*40)+'ms';e.style.transform='';});
+}
+['card-A1','card-B1','card-A2'].forEach(id=>$(id).classList.toggle('done',n>=5));
+flow.classList.toggle('written',n>=5);
+flow.classList.toggle('wait',n===6);
+document.querySelectorAll('.col').forEach(c=>c.classList.toggle('on',s.on.indexOf(c.dataset.col)>=0));
+$('st-title').textContent=s.t;
+$('st-text').innerHTML=s.x;
+$('st-prof').innerHTML=s.p?P+s.p:'';
+$('drvt').innerHTML=s.d;
+$('cnt').textContent='Step '+(n+1)+' of '+STEPS.length;
+$('prev').disabled=n===0;$('next').disabled=n===last;
+dots.querySelectorAll('button').forEach((b,i)=>{if(i===n)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
+cur=n;
+}
+function stop(){if(timer){clearInterval(timer);timer=null;}$('play').textContent='Play';}
+$('prev').addEventListener('click',()=>{stop();go(cur-1);});
+$('next').addEventListener('click',()=>{stop();go(cur+1);});
+$('play').addEventListener('click',()=>{if(timer){stop();return;}if(cur===last)go(0);$('play').textContent='Pause';timer=setInterval(()=>{if(cur>=last){stop();return;}go(cur+1);},5600);});
+dots.addEventListener('click',e=>{const b=e.target.closest('button');if(b){stop();go(+b.dataset.i);}});
+document.addEventListener('keydown',e=>{const t=e.target.tagName;if(t==='INPUT'||t==='SELECT'||t==='TEXTAREA')return;if(e.key==='ArrowRight'){stop();go(cur+1);}else if(e.key==='ArrowLeft'){stop();go(cur-1);}});
+go(0);
+
+const fmt=mb=>mb>=1024?(mb/1024).toFixed(mb>=10240?0:1)+' GB':mb>=10?Math.round(mb)+' MB':mb.toFixed(1)+' MB';
+function skew(){
+const T=+$('sz').value,N=+$('np').value,s=+$('sk').value/100,M=+$('mem').value*1024;
+$('npo').textContent=N;$('sko').textContent=Math.round(s*100)+'%';$('memo').textContent=$('mem').value+' GB';$('axn').textContent='partition '+(N-1);
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const w=[];for(let i=0;i<N;i++)w.push(.8+rnd()*.4);
+const ws=w.reduce((a,b)=>a+b,0),h=Math.floor(N*.58);
+const parts=w.map((x,i)=>(1-s)*T*x/ws+(i===h?s*T:0));
+const lim=M/3,mx=Math.max(Math.max.apply(null,parts),lim)*1.06;
+const bars=$('bars');bars.style.gap=N>90?'0':'1px';
+bars.innerHTML=parts.map((v,i)=>'<i class="'+(i===h?'hot':v>lim?'sp':'')+'" style="height:'+Math.max(.5,v/mx*100).toFixed(2)+'%"></i>').join('')+'<div class="mline" style="bottom:'+(lim/mx*100).toFixed(2)+'%"><span>spill line ≈ '+fmt(lim)+'</span></div>';
+const typ=(1-s)*T/N,hot=parts[h],sp=parts.filter(v=>v>lim).length,hot2=s*T+(1-s)*T/(2*N);
+$('f-typ').textContent=fmt(typ);$('f-hot').textContent=fmt(hot);$('f-sp').textContent=sp+' of '+N;
+$('f-v').textContent=s===0?'No hot key: every partition is about the same size, and doubling the partition count halves all of them.':'Doubling to '+(2*N)+' partitions takes a typical partition from '+fmt(typ)+' to '+fmt(typ/2)+', but the hot-key partition only goes from '+fmt(hot)+' to '+fmt(hot2)+'.';
+}
+['sz','np','sk','mem'].forEach(id=>$(id).addEventListener('input',skew));
+skew();
+
+const nf=x=>Math.round(x).toLocaleString('en-US');
+function calc(){
+const G=+$('cs').value,E=+$('ce').value,C=+$('cc').value,Mg=+$('cm').value,Tm=+$('ct').value;
+if(!(G>0&&E>0&&C>0&&Mg>0)){$('c-s').innerHTML='<li>Enter positive numbers in every field.</li>';$('c-x').innerHTML='';['c-n','c-c','c-w','c-m'].forEach(i=>$(i).textContent='–');return;}
+const raw=Math.ceil(G*1024/Tm),cores=E*C,need=Math.max(raw,2*cores),N=Math.ceil(need/cores)*cores,waves=N/cores,avg=G*1024/N,task=Math.max(0,(Mg-.3)*.6/C);
+$('c-n').textContent=nf(N);$('c-c').textContent=nf(cores);$('c-w').textContent=nf(waves);$('c-m').textContent=task.toFixed(1)+' GB';
+$('c-s').innerHTML=[
+'From the data: '+nf(G*1024)+' MB ÷ '+Tm+' MB ≈ <b>'+nf(raw)+'</b> partitions.',
+'From the cluster: '+E+' executors × '+C+' cores = <b>'+nf(cores)+'</b> cores; at least 2× that is '+nf(2*cores)+'.',
+'Take the larger ('+nf(need)+') and round up to a multiple of '+nf(cores)+' so the last wave is full: <b>'+nf(N)+'</b> partitions in <b>'+nf(waves)+'</b> waves.',
+'Memory per task ≈ ('+Mg+' GB − 0.3 GB reserved) × 0.6 ÷ '+C+' cores ≈ <b>'+task.toFixed(1)+' GB</b>, shared with any cached data.',
+'Average partition ≈ '+fmt(avg)+', about '+fmt(avg*3)+' in memory: '+(avg*3<=task*1024?'fits.':'<b>doesn\'t fit, expect spill</b>.')
+].map(x=>'<li>'+x+'</li>').join('');
+let w='';
+if(avg*3>task*1024)w+='<p class="warn">Raise the partition count, use fewer cores per executor or bigger executors, until the average partition fits.</p>';
+if(N>20000)w+='<p class="warn">Shuffle blocks grow as map tasks × reduce partitions. At '+nf(N)+' partitions that can reach hundreds of millions of blocks, straining the shuffle service and driver. At this scale a 256–512 MB target is common, as long as tasks don\'t spill.</p>';
+$('c-x').innerHTML=w;
+}
+['cs','ce','cc','cm','ct'].forEach(id=>$(id).addEventListener('input',calc));
+calc();
+}
+</script>
+</body>
+</html>
