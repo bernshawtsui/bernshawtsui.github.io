@@ -1,17 +1,15 @@
 {{- define "main" }}
-<article class="nric-page">
-  <link rel="stylesheet" href="/css/nric-utils.css" />
-
-  <header class="nric-hero">
-    <p class="nric-eyebrow">Generate and Validate Singapore NRIC</p>
-    <h1>Singapore NRIC Utility Tool</h1>
-    <p>
+<article class="post-single nric-page">
+  {{- /* Same title block as the theme's single pages (About, wyde). */}}
+  <header class="post-header">
+    <h1 class="post-title">Singapore NRIC Utility Tool</h1>
+    <div class="post-description">
       Validate and generate NRIC values locally with no backend. Everything runs
       in your browser.
-    </p>
+    </div>
   </header>
 
-  <section class="nric-intro">
+  <div class="post-content">
     <h2>Why I Built This</h2>
     <p>
       I was engaged by a client to work on data quality monitoring solutions, and one critical
@@ -26,7 +24,7 @@
       <a href="https://en.wikipedia.org/wiki/National_Registration_Identity_Card#Structure_of_the_NRIC_number/FIN" target="_blank" rel="noopener">checksum algorithm</a>.
       I decided to put it here in case anyone else finds it useful.
     </p>
-  </section>
+  </div>
 
   <section class="nric-grid" aria-label="NRIC tools">
     <div class="nric-card" id="validate-single-card">
