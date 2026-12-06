@@ -1,51 +1,66 @@
 /* Spark shuffle explainer (/spark-shuffle/). Every rule is scoped under .ss so it
-   can't leak into the PaperMod theme. Colours follow the site's light/dark toggle. */
-.ss{--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e1);--mut:light-dark(#5a554e,#aaa39a);--pan:light-dark(#ffffff,#221f1c);--soft:light-dark(#f2f0ec,#1d1b18);--line:light-dark(#cbc6be,#3b3732);--p0:light-dark(#c8371e,#ef6d52);--p1:light-dark(#2350c2,#86a2f2);--code:light-dark(#efece7,#2b2824)}
+   can't leak into the PaperMod theme.
+
+   The page's own variables are aliases of PaperMod's (themes/PaperMod/assets/css/
+   core/theme-vars.css), and the font is inherited from the theme, so the page
+   follows the site's look and its light/dark toggle. Only --p0 and --p1 are the
+   page's own: they are data colours (shuffle partition 0 and 1; --p0 also marks
+   the hot key and spill). */
+.ss{--bg:var(--code-bg);--pan:var(--entry);--ink:var(--primary);--mut:var(--secondary);--edge:var(--border);--line:var(--tertiary);--soft:color-mix(in srgb,var(--primary) 8%,var(--entry));--code:color-mix(in srgb,var(--primary) 8%,transparent);--p0:light-dark(#c8371e,#f27b62);--p1:light-dark(#2350c2,#86a2f2)}
+/* Ground and cards as on the theme's list pages (.list in theme-vars.css): light
+   grey behind white cards, or the dark theme colour behind --entry cards. */
+[data-theme=dark] .ss{--bg:var(--theme)}
 .ss,.ss *{box-sizing:border-box;min-width:0}
-.ss{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
-.ss .band{padding:clamp(26px,3.6vw,52px) max(5vw,16px)}
-.ss .wrap{max-width:1240px;margin:0 auto}
-.ss h1,.ss h2,.ss h3,.ss h4{margin:0;line-height:1.1;letter-spacing:-.02em}
-.ss h1{font-size:clamp(32px,4.4vw,50px);font-weight:800;text-wrap:balance;margin-bottom:14px}
-.ss h2{font-size:clamp(26px,3vw,34px);font-weight:800;text-wrap:balance;margin-bottom:12px}
-.ss h3{font-size:19px;font-weight:800;margin-bottom:8px}
+.ss{margin:0;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55;overflow-x:clip}
+/* The page spans the site header: same max width and gutter as the theme's .nav,
+   so its edges line up with the logo and the menu at every screen width. */
+.ss .band{padding:clamp(26px,3.6vw,52px) var(--gap)}
+.ss .wrap{max-width:var(--nav-width);margin:0 auto}
+.ss h2,.ss h3,.ss h4{margin:0;line-height:1.2}
+.ss h2{font-size:clamp(26px,3vw,32px);text-wrap:balance;margin-bottom:12px}
+.ss h3{font-size:19px;margin-bottom:8px}
 .ss p{margin:0 0 12px;max-width:70ch}
 .ss ul{margin:0 0 12px;padding-left:20px}
 .ss li{margin-bottom:6px;max-width:70ch}
 .ss a{color:inherit}
-.ss code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
-.ss pre{overflow-x:auto;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0;font-size:14px;line-height:1.5}
+.ss code{font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.ss pre{overflow-x:auto;background:var(--pan);border:1px solid var(--edge);border-radius:var(--radius);padding:12px 14px;margin:0;font-size:14px;line-height:1.5}
 .ss pre code{background:none;padding:0;font-size:14px}
+/* A code block is one surface level away from whatever holds it */
+.ss .panel pre{background:var(--bg)}
 .ss table{border-collapse:collapse;width:100%;font-size:15px}
 .ss th,.ss td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
 .ss th{font-weight:700;border-bottom:1.5px solid var(--ink)}
 .ss td.n,.ss th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ss .scroll{overflow-x:auto}
 .ss .note{font-size:14px;color:var(--mut)}
-.ss .lede{font-size:17px;color:var(--mut);max-width:58ch}
+/* Title block: the theme's .post-title and .post-description, at the theme's 18px */
+.ss .post-title{text-wrap:balance}
+.ss .post-description{font-size:18px;line-height:1.6;max-width:58ch}
+.ss .post-description+.note{margin-top:14px}
 .ss .top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
 .ss .ex{display:grid;gap:10px}
 .ss .tabs2{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:10px}
-.ss .mini{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:4px 6px 6px}
+.ss .mini{background:var(--pan);border:1px solid var(--edge);border-radius:var(--radius);padding:4px 6px 6px}
 .ss .mini table{font-size:14px}
 .ss .mini th,.ss .mini td{padding:2px 8px}
-.ss header.band{padding-bottom:18px}
-.ss .mini caption{caption-side:top;text-align:left;font-weight:800;padding:4px 8px 2px}
-.ss nav.secnav{display:flex;gap:6px;padding:0 max(5vw,16px) 6px;max-width:calc(1240px + 10vw);margin:0 auto}
-.ss nav.secnav a{flex:none;text-decoration:none;padding:9px 14px;border:1px solid var(--line);border-radius:999px;font-size:14px;background:var(--pan)}
-.ss nav.secnav a:hover{border-color:var(--ink)}
-.ss button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--pan);color:var(--ink);cursor:pointer}
+.ss header.band{padding-top:calc(var(--gap) + 24px);padding-bottom:18px}
+.ss .mini caption{caption-side:top;text-align:left;font-weight:700;padding:4px 8px 2px}
+.ss nav.secnav{display:flex;gap:6px;padding:0 var(--gap) 6px;max-width:calc(var(--nav-width) + var(--gap)*2);margin:0 auto}
+.ss nav.secnav a{flex:none;text-decoration:none;padding:9px 14px;border:1px solid var(--edge);border-radius:var(--radius);font-size:14px;background:var(--pan)}
+.ss nav.secnav a:hover{background:var(--soft)}
+.ss button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:var(--radius);border:1.5px solid var(--ink);background:var(--pan);color:var(--ink);cursor:pointer}
 .ss button:hover{background:var(--soft)}
 .ss button.pri{background:var(--ink);color:var(--bg)}
 .ss button:disabled{opacity:.35;cursor:default}
-.ss button:focus-visible,.ss a:focus-visible,.ss input:focus-visible,.ss select:focus-visible{outline:3px solid var(--p1);outline-offset:2px}
+.ss button:focus-visible,.ss a:focus-visible,.ss input:focus-visible,.ss select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .ss .stepper{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 12px;border-bottom:1.5px solid var(--ink);margin-bottom:14px}
 .ss .ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .ss .count{font-weight:700;font-size:14px;color:var(--mut);white-space:nowrap;margin-left:4px}
 .ss .dots{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
 .ss .dots button{min-height:0;width:32px;height:32px;padding:0;border-radius:50%;border:1.5px solid var(--line);font-size:13px;font-weight:700;color:var(--mut)}
 .ss .dots button[aria-current=step]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.ss #st-title{font-size:clamp(20px,2.3vw,27px);font-weight:800;margin:12px 0 6px;text-wrap:balance}
+.ss #st-title{font-size:clamp(20px,2.3vw,27px);margin:12px 0 6px;text-wrap:balance}
 .ss #st-text{margin:0 0 6px;max-width:92ch}
 .ss .prof{font-size:14px;color:var(--mut);margin:0}
 .ss .prof b{color:var(--ink)}
@@ -53,20 +68,20 @@
 .ss .legend>span{display:inline-flex;align-items:center;gap:8px}
 .ss .sw{width:18px;height:18px;border-radius:4px;border:1.5px solid}
 .ss .flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-items:start}
-.ss .drv{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;background:var(--ink);color:var(--bg);border-radius:10px;padding:11px 16px;min-height:50px;font-size:15px}
-.ss .drv b{font-weight:800}
+.ss .drv{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;background:var(--ink);color:var(--bg);border-radius:var(--radius);padding:11px 16px;min-height:50px;font-size:15px}
+.ss .drv b{font-weight:700}
 .ss .drv code{background:color-mix(in srgb,var(--bg) 18%,transparent);color:inherit}
 .ss .col{display:grid;gap:10px;align-content:start;position:relative}
 .ss .col>h3{font-size:16px;margin:0;padding-bottom:6px;border-bottom:2px solid var(--line);color:var(--mut);transition:color .3s,border-color .3s}
-.ss .col>h3 small{display:block;font-weight:500;font-size:13px;letter-spacing:0;margin-top:2px}
+.ss .col>h3 small{display:block;font-weight:500;font-size:13px;margin-top:2px}
 .ss .col.on>h3{color:var(--ink);border-color:var(--ink)}
 .ss .col.r::before{content:"";position:absolute;left:-9px;top:0;bottom:0;border-left:2px dashed var(--mut)}
 .ss .flow.wait .col.r::before{border-color:var(--p0);animation:blink .9s ease-in-out 3}
 @keyframes blink{50%{opacity:.15}}
-.ss .card{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;transition:opacity .4s,border-color .3s}
+.ss .card{background:var(--pan);border:1px solid var(--edge);border-radius:var(--radius);padding:8px 10px 10px;transition:opacity .4s,border-color .3s}
 .ss .col.on .card{border-color:color-mix(in srgb,var(--ink) 50%,var(--line))}
-.ss .card h4{font-size:14px;font-weight:800;margin-bottom:6px;display:flex;flex-wrap:wrap;gap:0 8px;justify-content:space-between;align-items:baseline}
-.ss .card h4 em{font-style:normal;font-weight:500;color:var(--mut);font-size:13px;letter-spacing:0}
+.ss .card h4{font-size:14px;margin-bottom:6px;display:flex;flex-wrap:wrap;gap:0 8px;justify-content:space-between;align-items:baseline}
+.ss .card h4 em{font-style:normal;font-weight:500;color:var(--mut);font-size:13px}
 .ss .card.done{opacity:.5}
 .ss .slot{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;align-content:flex-start}
 .ss .sec{border:1px dashed var(--line);border-radius:6px;padding:4px 6px 6px;margin-top:6px}
@@ -83,6 +98,7 @@
 .ss .chip.cus{border-radius:999px;padding:3px 13px}
 .ss .chip.pt.p0{border-color:var(--p0);background:color-mix(in srgb,var(--p0) 15%,var(--pan))}
 .ss .chip.pt.p1{border-color:var(--p1);background:color-mix(in srgb,var(--p1) 15%,var(--pan))}
+.ss .chip.pt.p0 span,.ss .chip.pt.p1 span{color:inherit;opacity:.75}
 .ss .chip.rem{border-style:dashed;border-width:2px}
 .ss .chip.join{border-width:2px}
 .ss .chip.cnt b{font-size:16px}
@@ -96,13 +112,13 @@
 @keyframes hit{45%{box-shadow:0 0 0 5px color-mix(in srgb,var(--ink) 28%,transparent)}}
 .ss .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .ss .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.ss .panel{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.ss .panel{background:var(--pan);border:1px solid var(--edge);border-radius:var(--radius);padding:16px 18px}
 .ss .panel p:last-child,.ss .panel ul:last-child{margin-bottom:0}
 .ss .sechead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 40px;align-items:end;margin-bottom:18px}
 .ss .sechead p{margin:0}
 .ss .spill{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:16px 0 6px}
-.ss .spill .arr{font-size:22px;font-weight:800;color:var(--mut)}
-.ss .box{border:1.5px solid var(--ink);border-radius:8px;background:var(--pan);height:156px;position:relative;overflow:hidden;padding:6px 8px}
+.ss .spill .arr{font-size:22px;font-weight:700;color:var(--mut)}
+.ss .box{border:1.5px solid var(--ink);border-radius:var(--radius);background:var(--pan);height:156px;position:relative;overflow:hidden;padding:6px 8px}
 .ss .box>.lab{position:relative;z-index:1;color:var(--ink);font-weight:700}
 .ss .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:color-mix(in srgb,var(--p0) 32%,var(--pan));animation:fill 9s linear infinite}
 .ss .run{border:1.5px solid var(--p0);background:color-mix(in srgb,var(--p0) 15%,var(--pan));border-radius:4px;padding:6px 8px;font-size:13px;margin-top:6px;opacity:0}
@@ -116,9 +132,9 @@
 @keyframes rc{0%,72%{opacity:0}74%,92%{opacity:1}96%,100%{opacity:0}}
 @keyframes mg{0%,78%{opacity:.2}82%,92%{opacity:1}97%,100%{opacity:.2}}
 .ss .pf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 18px}
-.ss .pfn{background:var(--pan);border:1.5px solid var(--ink);border-radius:8px;padding:6px 10px;font-weight:700;font-size:14px}
+.ss .pfn{background:var(--pan);border:1.5px solid var(--ink);border-radius:var(--radius);padding:6px 10px;font-weight:700;font-size:14px}
 .ss .pfn small{display:block;font-weight:500;color:var(--mut);font-size:13px}
-.ss .pf .arr{color:var(--mut);font-weight:800}
+.ss .pf .arr{color:var(--mut);font-weight:700}
 .ss .cut{align-self:stretch;border-left:2px dashed var(--p0);padding-left:8px;display:flex;align-items:center;font-size:13px;color:var(--p0);font-weight:700}
 .ss .labg{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:22px;align-items:start}
 .ss .ctl{display:grid;gap:12px}
@@ -126,7 +142,8 @@
 .ss .ctl label span{display:flex;justify-content:space-between;gap:8px}
 .ss .ctl output{font-weight:500;color:var(--mut);white-space:nowrap}
 .ss input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
-.ss select,.ss input[type=number]{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--pan);color:var(--ink);width:100%}
+.ss select,.ss input[type=number]{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:2px solid var(--line);border-radius:var(--radius);background:var(--pan);color:var(--ink);width:100%}
+.ss select:focus,.ss input[type=number]:focus{border-color:var(--mut)}
 .ss .chart{position:relative;height:300px;border-bottom:1.5px solid var(--ink)}
 .ss .bars{position:absolute;inset:28px 0 0 0;display:flex;align-items:flex-end;gap:1px}
 .ss .bars i{flex:1 1 0;min-height:2px;background:color-mix(in srgb,var(--ink) 45%,var(--pan));transition:height .3s}
@@ -137,7 +154,7 @@
 .ss .axis{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:4px}
 .ss .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:12px;margin:16px 0 10px}
 .ss .fg{border-top:1.5px solid var(--ink);padding-top:6px;font-size:14px;color:var(--mut)}
-.ss .fg b{display:block;font-size:clamp(22px,2.6vw,30px);font-weight:800;color:var(--ink);white-space:nowrap;line-height:1.15}
+.ss .fg b{display:block;font-size:clamp(22px,2.6vw,30px);font-weight:700;color:var(--ink);white-space:nowrap;line-height:1.15}
 .ss .fg.hot b{color:var(--p0)}
 .ss .verdict{font-weight:700}
 .ss .hi{color:var(--p0)}
@@ -146,7 +163,7 @@
 .ss .sums li{max-width:none}
 .ss .warn{border-left:3px solid var(--p0);padding:4px 0 4px 12px;margin:10px 0 0}
 .ss .gb{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 14px}
-.ss .gb .arr{font-weight:800;color:var(--mut)}
+.ss .gb .arr{font-weight:700;color:var(--mut)}
 .ss .gb .chip{min-width:0}
 .ss .inv{background:var(--ink);color:var(--bg)}
 .ss .inv code{background:color-mix(in srgb,var(--bg) 18%,transparent);color:inherit}
@@ -178,14 +195,14 @@
 @media(prefers-reduced-motion:reduce){.ss .chip{transition:none}.ss .chip.enter,.ss .chip.match,.ss .flow.wait .col.r::before,.ss .fill,.ss .run,.ss .mg{animation:none}.ss .run{opacity:1}.ss .fill{height:100%}}
 
 /* ---- Fit inside the site's PaperMod layout ---- */
-/* The page uses the explainer's stone ground, so header, footer and scrollbars match it */
-:root:has(.ss){--theme:#e7e4df}
-:root[data-theme=dark]:has(.ss){--theme:#171513}
+/* The site header and footer sit on the same ground as the page, as on a list page */
+body:has(.ss){background:var(--code-bg)}
+[data-theme=dark] body:has(.ss){background:var(--theme)}
 /* Full width under the site header */
 .main:has(> .ss){max-width:none;padding:0}
 /* Undo PaperMod resets that would otherwise reach inside */
 .ss{word-break:normal}
-.ss h1,.ss h2,.ss h3,.ss h4{color:inherit}
+.ss h2,.ss h3,.ss h4{color:inherit}
 .ss table{display:table;overflow:visible;word-break:normal}
 .ss a{text-decoration:underline;text-underline-offset:2px}
 /* Section links wrap rather than scroll; other scroll areas get a thin, quiet bar */
@@ -195,5 +212,3 @@
 .ss nav.secnav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 .ss nav.secnav::-webkit-scrollbar{display:none}
 }
-/* Line the site header up with the explainer's content edges */
-@media(min-width:768px){:root:has(.ss) .nav{max-width:calc(1240px + 10vw);padding-inline:calc(5vw - var(--gap))}}

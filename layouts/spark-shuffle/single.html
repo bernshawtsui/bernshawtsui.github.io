@@ -4,8 +4,9 @@
 <header class="band">
 <div class="wrap top">
 <div>
-<h1>How a Spark shuffle moves your rows</h1>
-<p class="lede">Follow six orders and four customers through a sort-merge join and a count: from Parquet files, through map tasks and shuffle files on local disk, to reduce tasks and the number in your notebook.</p>
+{{- /* Same title block as the theme's single pages. */}}
+<h1 class="post-title">How a Spark shuffle moves your rows</h1>
+<div class="post-description">Follow six orders and four customers through a sort-merge join and a count: from Parquet files, through map tasks and shuffle files on local disk, to reduce tasks and the number in your notebook.</div>
 <p class="note">Simplified example: 2 shuffle partitions and the rule <code>customer_id % 2</code> stand in for Spark's <code>hash(customer_id) % 64</code>. The <code>merge</code> hint forces a sort-merge join so the sort step is visible. Everything else follows the real mechanism.</p>
 </div>
 <div class="ex">
