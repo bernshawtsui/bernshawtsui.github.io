@@ -1,7 +1,8 @@
 /* NRIC tool page (/nric-tool). Every rule is scoped under .nric-page.
 
-   Fonts, colours, radii and spacing all come from PaperMod's variables
-   (themes/PaperMod/assets/css/core/theme-vars.css), so the page follows the site
+   Fonts, greys, radii and spacing come from PaperMod's variables
+   (themes/PaperMod/assets/css/core/theme-vars.css). Colour comes from the site's
+   accent variables (assets/css/extended/accent.css). So the page follows the site
    theme and its light/dark toggle. The title block and the "Why I built this"
    prose use the theme's own .post-header / .post-content classes and need no
    rules here. */
@@ -9,22 +10,23 @@
 /* A page of cards sits on the same ground as the theme's list pages (see .list
    in theme-vars.css): light grey behind white cards, or the dark theme colour. */
 body:has(.nric-page) {
-  background: var(--code-bg);
+  background-color: var(--code-bg);
 }
 
 [data-theme="dark"] body:has(.nric-page) {
-  background: var(--theme);
+  background-color: var(--theme);
 }
 
-/* Valid / invalid are the only colours here that aren't theme variables. */
+/* Valid / invalid are the only colours here that aren't site variables. Each is
+   dark or light enough to read as text on its own tinted result box. */
 .nric-page {
-  --nric-ok: #15803d;
+  --nric-ok: #13773a;
   --nric-bad: #b91c1c;
 }
 
 [data-theme="dark"] .nric-page {
   --nric-ok: #4ade80;
-  --nric-bad: #f87171;
+  --nric-bad: #fa8a8a;
 }
 
 /* ── Cards: the same recipe as the blog list's .post-entry ── */
@@ -38,6 +40,31 @@ body:has(.nric-page) {
   background: var(--entry);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+/* The card being used lights up the way a blog card does under the pointer */
+.nric-card:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 12px 28px -20px var(--accent);
+}
+
+.nric-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: var(--content-gap);
+}
+
+.nric-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
 }
 
 /* Card title and summary match .entry-header h2 and .entry-content */
@@ -47,7 +74,7 @@ body:has(.nric-page) {
 }
 
 .nric-card h2 + p {
-  margin: 8px 0 var(--content-gap);
+  margin-top: 6px;
   color: var(--secondary);
   font-size: 14px;
   line-height: 1.6;
@@ -84,21 +111,24 @@ body:has(.nric-page) {
   background: var(--entry);
   border: 2px solid var(--tertiary);
   border-radius: var(--radius);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .nric-page input:focus,
 .nric-page select:focus {
-  border-color: var(--secondary);
+  border-color: var(--accent);
   outline: 0;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .nric-page input[type="file"]::file-selector-button {
   margin-inline-end: 12px;
   padding: 2px 12px;
-  color: var(--primary);
+  color: var(--accent);
   font: inherit;
   font-size: 14px;
-  background: var(--tertiary);
+  font-weight: 600;
+  background: var(--accent-soft);
   border: 0;
   border-radius: calc(var(--radius) - 2px);
   cursor: pointer;
@@ -115,52 +145,97 @@ body:has(.nric-page) {
   margin-bottom: 0;
 }
 
-/* ── Buttons: primary on theme, like the theme's pagination links ── */
+/* ── Buttons: the site's primary button ── */
 .nric-page button {
   flex: none;
   padding: 8px 20px;
-  color: var(--theme);
+  color: var(--on-accent);
   font-size: 16px;
   font-weight: 700;
-  background: var(--primary);
-  border: 2px solid var(--primary);
+  background: var(--accent);
+  border: 2px solid var(--accent);
   border-radius: var(--radius);
-  transition: transform 0.1s;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
 }
 
 .nric-page button:hover {
-  opacity: 0.85;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .nric-page button:active {
   transform: scale(0.96);
 }
 
-.nric-page button:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-/* ── Results ── */
+/* ── Results ──
+   The box keeps its height while empty, so the page doesn't jump when an answer
+   arrives. The script adds .success or .error along with the text. */
 .nric-result {
-  min-height: 1.6em;
-  margin-top: 12px;
-  font-size: 16px;
-  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 9px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
 }
 
 .nric-result.success {
   color: var(--nric-ok);
+  background: color-mix(in srgb, var(--nric-ok) 9%, transparent);
+  border-color: color-mix(in srgb, var(--nric-ok) 30%, transparent);
 }
 
 .nric-result.error {
   color: var(--nric-bad);
+  background: color-mix(in srgb, var(--nric-bad) 9%, transparent);
+  border-color: color-mix(in srgb, var(--nric-bad) 30%, transparent);
 }
 
-.nric-mono {
+/* A tick or a cross in a filled circle, drawn in the text colour */
+.nric-result.success::before,
+.nric-result.error::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  border-radius: 50%;
+  -webkit-mask: var(--nric-mark) center / contain no-repeat;
+  mask: var(--nric-mark) center / contain no-repeat;
+}
+
+.nric-result.success {
+  --nric-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cmask id='m'%3E%3Crect width='20' height='20' fill='%23fff'/%3E%3Cpath d='m6 10.4 2.7 2.7L14 7.4' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Ccircle cx='10' cy='10' r='9' mask='url(%23m)'/%3E%3C/svg%3E");
+}
+
+.nric-result.error {
+  --nric-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cmask id='m'%3E%3Crect width='20' height='20' fill='%23fff'/%3E%3Cpath d='m7 7 6 6m0-6-6 6' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/mask%3E%3Ccircle cx='10' cy='10' r='9' mask='url(%23m)'/%3E%3C/svg%3E");
+}
+
+/* A generated NRIC is an output, not a verdict (it may be invalid on purpose),
+   so it gets the accent rather than green, and one click selects all of it. */
+.nric-result.nric-mono {
+  min-height: 50px;
+}
+
+.nric-result.nric-mono.success {
+  color: var(--primary);
   font-family: monospace;
   font-size: 20px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+.nric-result.nric-mono.success::before {
+  content: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

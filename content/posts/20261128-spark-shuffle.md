@@ -32,5 +32,5 @@ The explainer covers:
 - Join strategies, and a **partition sizing calculator**
 
 <p align="center" style="margin: 2rem 0;">
-  <a href="/spark-shuffle/" style="display: inline-block; padding: 0.8rem 1.6rem; border-radius: 8px; background: var(--primary); color: var(--theme); font-weight: 700; text-decoration: none;">Open the interactive explainer →</a>
+  <a class="cta" href="/spark-shuffle/">Open the interactive explainer →</a>
 </p>

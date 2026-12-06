@@ -10,8 +10,8 @@
 <p class="note">Simplified example: 2 shuffle partitions and the rule <code>customer_id % 2</code> stand in for Spark's <code>hash(customer_id) % 64</code>. The <code>merge</code> hint forces a sort-merge join so the sort step is visible. Everything else follows the real mechanism.</p>
 </div>
 <div class="ex">
-<pre><code>customers.hint("merge") \
-    .join(orders, on="customer_id", how="left") \
+<pre><code>customers.hint(<span class="s">"merge"</span>) \
+    .join(orders, on=<span class="s">"customer_id"</span>, how=<span class="s">"left"</span>) \
     .count()</code></pre>
 <div class="tabs2">
 <div class="mini"><table><caption>customers (1 file)</caption><thead><tr><th class="n">customer_id</th><th>name</th></tr></thead><tbody><tr><td class="n">42</td><td>Ann</td></tr><tr><td class="n">7</td><td>Bob</td></tr><tr><td class="n">18</td><td>Cara</td></tr><tr><td class="n">9</td><td>Dan</td></tr></tbody></table></div>
@@ -282,37 +282,37 @@
 <p style="margin-top:18px">Four fixes for <code>customers.join(orders, "customer_id", "left")</code> with the hot key in orders, from simplest to most involved:</p>
 <div class="two">
 <div class="panel"><h3>1. Drop hot keys that can't match</h3><p>Placeholders such as <code>-1</code>, <code>0</code> or <code>'unknown'</code> often have no row on the kept side. Orders that match no customer are thrown away by this join anyway, so filtering them first changes nothing except the skew, which disappears.</p>
-<pre><code>orders_clean = orders.filter("customer_id != -1")
+<pre><code>orders_clean = orders.filter(<span class="s">"customer_id != -1"</span>)
 result = customers.join(orders_clean,
-                        "customer_id", "left")</code></pre></div>
+                        <span class="s">"customer_id"</span>, <span class="s">"left"</span>)</code></pre></div>
 <div class="panel"><h3>2. Rewrite as inner join plus anti join</h3><p>A left join is the inner join plus the kept rows with no match. AQE can split either side of an inner join, and Spark can broadcast either side of it. The anti join only needs the distinct keys of orders, which collapses the hot key to one row.</p>
-<pre><code>matched   = customers.join(orders, "customer_id")
-keys      = orders.select("customer_id").distinct()
-unmatched = customers.join(keys, "customer_id",
-                           "left_anti")
+<pre><code>matched   = customers.join(orders, <span class="s">"customer_id"</span>)
+keys      = orders.select(<span class="s">"customer_id"</span>).distinct()
+unmatched = customers.join(keys, <span class="s">"customer_id"</span>,
+                           <span class="s">"left_anti"</span>)
 result    = matched.unionByName(
                 unmatched, allowMissingColumns=True)</code></pre></div>
 <div class="panel"><h3>3. Join the hot key separately</h3><p>Take the hot key's rows out of both sides and join them against a broadcast of the small customer slice. Every customer with a hot key has orders, so an inner join returns the same rows as a left join there. Join everything else normally, then union.</p>
 <pre><code>from pyspark.sql import functions as F
-key     = F.col("customer_id")
+key     = F.col(<span class="s">"customer_id"</span>)
 is_hot  = key.isin(-1)
-not_hot = ~is_hot | key.isNull()   # keep null keys
+not_hot = ~is_hot | key.isNull()   <span class="c"># keep null keys</span>
 c_hot   = F.broadcast(customers.filter(is_hot))
 hot  = orders.filter(is_hot) \
-           .join(c_hot, "customer_id")
+           .join(c_hot, <span class="s">"customer_id"</span>)
 rest = customers.filter(not_hot) \
            .join(orders.filter(not_hot),
-                 "customer_id", "left")
+                 <span class="s">"customer_id"</span>, <span class="s">"left"</span>)
 result = rest.unionByName(hot)</code></pre></div>
 <div class="panel"><h3>4. Salt the hot key</h3><p>Give each order a random salt from 0 to N−1, copy each customer N times (one per salt), and join on key plus salt. The hot key is spread over N tasks. This is only correct for an inner join, because in a left join the copies would produce extra null rows. Use it as the inner half of fix 2.</p>
 <pre><code>N = 16
 salts = spark.range(N).select(
-            F.col("id").cast("int").alias("salt"))
+            F.col(<span class="s">"id"</span>).cast(<span class="s">"int"</span>).alias(<span class="s">"salt"</span>))
 o = orders.withColumn(
-        "salt", (F.rand() * N).cast("int"))
+        <span class="s">"salt"</span>, (F.rand() * N).cast(<span class="s">"int"</span>))
 c = customers.crossJoin(salts)
-matched = c.join(o, ["customer_id", "salt"]) \
-           .drop("salt")</code></pre></div>
+matched = c.join(o, [<span class="s">"customer_id"</span>, <span class="s">"salt"</span>]) \
+           .drop(<span class="s">"salt"</span>)</code></pre></div>
 </div>
 <p class="note" style="margin-top:14px">Salting copies the other side N times, so in practice people salt only the hot keys. After any rewrite, compare row counts with the original join on a sample.</p>
 </div>

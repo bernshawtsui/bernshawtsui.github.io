@@ -3,15 +3,20 @@
 
    The page's own variables are aliases of PaperMod's (themes/PaperMod/assets/css/
    core/theme-vars.css), and the font is inherited from the theme, so the page
-   follows the site's look and its light/dark toggle. Only --p0 and --p1 are the
-   page's own: they are data colours (shuffle partition 0 and 1; --p0 also marks
-   the hot key and spill). */
-.ss{--bg:var(--code-bg);--pan:var(--entry);--ink:var(--primary);--mut:var(--secondary);--edge:var(--border);--line:var(--tertiary);--soft:color-mix(in srgb,var(--primary) 8%,var(--entry));--code:color-mix(in srgb,var(--primary) 8%,transparent);--p0:light-dark(#c8371e,#f27b62);--p1:light-dark(#2350c2,#86a2f2)}
+   follows the site's look and its light/dark toggle. Controls, links and section
+   numbers use the site's accent (assets/css/extended/accent.css).
+
+   Inside the diagrams, colour is data: --p0 and --p1 are shuffle partition 0 and 1
+   (--p0 also marks the hot key and spill). --p1 is the same blue as the accent, so
+   nothing in a diagram is styled with the accent, only with --ink or these two. */
+.ss{--bg:var(--code-bg);--pan:var(--entry);--ink:var(--primary);--mut:var(--secondary);--edge:var(--border);--line:var(--tertiary);--soft:color-mix(in srgb,var(--primary) 8%,var(--entry));--code:color-mix(in srgb,var(--primary) 8%,transparent);--p0:light-dark(#c8371e,#f27b62);--p1:light-dark(#2350c2,#86a2f2);--slab:#17264f;--on-slab:#fff}
 /* Ground and cards as on the theme's list pages (.list in theme-vars.css): light
    grey behind white cards, or the dark theme colour behind --entry cards. */
-[data-theme=dark] .ss{--bg:var(--theme)}
+[data-theme=dark] .ss{--bg:var(--theme);--slab:color-mix(in srgb,var(--accent) 18%,var(--entry));--on-slab:var(--primary)}
 .ss,.ss *{box-sizing:border-box;min-width:0}
-.ss{margin:0;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55;overflow-x:clip}
+/* No background of its own: the body carries the ground (end of this file) and the
+   site's wash behind the header. */
+.ss{margin:0;color:var(--ink);font-size:16px;line-height:1.55;overflow-x:clip}
 /* The page spans the site header: same max width and gutter as the theme's .nav,
    so its edges line up with the logo and the menu at every screen width. */
 .ss .band{padding:clamp(26px,3.6vw,52px) var(--gap)}
@@ -22,10 +27,13 @@
 .ss p{margin:0 0 12px;max-width:70ch}
 .ss ul{margin:0 0 12px;padding-left:20px}
 .ss li{margin-bottom:6px;max-width:70ch}
-.ss a{color:inherit}
+.ss a{color:var(--accent)}
 .ss code{font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
 .ss pre{overflow-x:auto;background:var(--pan);border:1px solid var(--edge);border-radius:var(--radius);padding:12px 14px;margin:0;font-size:14px;line-height:1.5}
 .ss pre code{background:none;padding:0;font-size:14px}
+/* Code samples: strings in the accent, comments muted */
+.ss pre .s{color:var(--accent)}
+.ss pre .c{color:var(--mut);font-style:italic}
 /* A code block is one surface level away from whatever holds it */
 .ss .panel pre{background:var(--bg)}
 .ss table{border-collapse:collapse;width:100%;font-size:15px}
@@ -47,19 +55,28 @@
 .ss header.band{padding-top:calc(var(--gap) + 24px);padding-bottom:18px}
 .ss .mini caption{caption-side:top;text-align:left;font-weight:700;padding:4px 8px 2px}
 .ss nav.secnav{display:flex;gap:6px;padding:0 var(--gap) 6px;max-width:calc(var(--nav-width) + var(--gap)*2);margin:0 auto}
-.ss nav.secnav a{flex:none;text-decoration:none;padding:9px 14px;border:1px solid var(--edge);border-radius:var(--radius);font-size:14px;background:var(--pan)}
-.ss nav.secnav a:hover{background:var(--soft)}
+.ss nav.secnav a{flex:none;text-decoration:none;padding:9px 14px;border:1px solid var(--edge);border-radius:var(--radius);font-size:14px;color:var(--ink);background:var(--pan);transition:color .15s,border-color .15s}
+.ss nav.secnav a:hover{color:var(--accent);border-color:var(--accent-line)}
+/* Section numbers. The links and the section headings are counted separately and
+   match because they are in the same order: the walkthrough is 01 and has no
+   heading of its own, so the headings start at 02. */
+.ss{counter-reset:sec 1}
+.ss nav.secnav{counter-reset:nav}
+.ss nav.secnav a::before{counter-increment:nav;content:counter(nav,decimal-leading-zero);margin-right:8px;color:var(--accent);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.ss .sechead h2::before,.ss .inv h2::before{counter-increment:sec;content:counter(sec,decimal-leading-zero);display:block;width:-moz-fit-content;width:fit-content;margin-bottom:12px;padding-right:44px;color:var(--accent);font-size:14px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;background:linear-gradient(currentColor,currentColor) right center/32px 2px no-repeat}
 .ss button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:var(--radius);border:1.5px solid var(--ink);background:var(--pan);color:var(--ink);cursor:pointer}
 .ss button:hover{background:var(--soft)}
-.ss button.pri{background:var(--ink);color:var(--bg)}
+.ss button.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ss button.pri:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover)}
 .ss button:disabled{opacity:.35;cursor:default}
-.ss button:focus-visible,.ss a:focus-visible,.ss input:focus-visible,.ss select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ss button:focus-visible,.ss a:focus-visible,.ss input:focus-visible,.ss select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ss .stepper{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0 12px;border-bottom:1.5px solid var(--ink);margin-bottom:14px}
 .ss .ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .ss .count{font-weight:700;font-size:14px;color:var(--mut);white-space:nowrap;margin-left:4px}
 .ss .dots{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}
 .ss .dots button{min-height:0;width:32px;height:32px;padding:0;border-radius:50%;border:1.5px solid var(--line);font-size:13px;font-weight:700;color:var(--mut)}
-.ss .dots button[aria-current=step]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.ss .dots button:has(~ button[aria-current=step]){background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+.ss .dots button[aria-current=step]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .ss #st-title{font-size:clamp(20px,2.3vw,27px);margin:12px 0 6px;text-wrap:balance}
 .ss #st-text{margin:0 0 6px;max-width:92ch}
 .ss .prof{font-size:14px;color:var(--mut);margin:0}
@@ -141,9 +158,9 @@
 .ss .ctl label{display:grid;gap:2px;font-weight:700;font-size:15px}
 .ss .ctl label span{display:flex;justify-content:space-between;gap:8px}
 .ss .ctl output{font-weight:500;color:var(--mut);white-space:nowrap}
-.ss input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
+.ss input[type=range]{width:100%;height:44px;accent-color:var(--accent);margin:0}
 .ss select,.ss input[type=number]{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:2px solid var(--line);border-radius:var(--radius);background:var(--pan);color:var(--ink);width:100%}
-.ss select:focus,.ss input[type=number]:focus{border-color:var(--mut)}
+.ss select:focus,.ss input[type=number]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .ss .chart{position:relative;height:300px;border-bottom:1.5px solid var(--ink)}
 .ss .bars{position:absolute;inset:28px 0 0 0;display:flex;align-items:flex-end;gap:1px}
 .ss .bars i{flex:1 1 0;min-height:2px;background:color-mix(in srgb,var(--ink) 45%,var(--pan));transition:height .3s}
@@ -165,8 +182,9 @@
 .ss .gb{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 14px}
 .ss .gb .arr{font-weight:700;color:var(--mut)}
 .ss .gb .chip{min-width:0}
-.ss .inv{background:var(--ink);color:var(--bg)}
-.ss .inv code{background:color-mix(in srgb,var(--bg) 18%,transparent);color:inherit}
+.ss .inv{background:var(--slab);color:var(--on-slab)}
+.ss .inv h2::before{color:inherit;opacity:.75}
+.ss .inv code{background:rgba(255,255,255,.14);color:inherit}
 .ss .inv ol{columns:2 340px;column-gap:40px;margin:0;padding-left:22px}
 .ss .inv li{break-inside:avoid;margin-bottom:10px}
 .ss footer{font-size:14px;color:var(--mut)}
@@ -196,8 +214,8 @@
 
 /* ---- Fit inside the site's PaperMod layout ---- */
 /* The site header and footer sit on the same ground as the page, as on a list page */
-body:has(.ss){background:var(--code-bg)}
-[data-theme=dark] body:has(.ss){background:var(--theme)}
+body:has(.ss){background-color:var(--code-bg)}
+[data-theme=dark] body:has(.ss){background-color:var(--theme)}
 /* Full width under the site header */
 .main:has(> .ss){max-width:none;padding:0}
 /* Undo PaperMod resets that would otherwise reach inside */

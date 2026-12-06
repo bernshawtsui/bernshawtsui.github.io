@@ -1,6 +1,7 @@
 {{- /* Per-page head additions. PaperMod includes this partial in <head> on every page.
-       Both stylesheets take their fonts and colours from the theme's variables, so
-       neither page loads a web font. */ -}}
+       Both stylesheets take their fonts and greys from the theme's variables and
+       their colour from the site accent (assets/css/extended/accent.css), so neither
+       page loads a web font. */ -}}
 {{- if eq .Type "spark-shuffle" }}
 <link rel="stylesheet" href="/css/spark-shuffle.css">
 {{- else if eq .Type "nric-utils" }}

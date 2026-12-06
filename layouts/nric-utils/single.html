@@ -28,8 +28,13 @@
 
   <section class="nric-grid" aria-label="NRIC tools">
     <div class="nric-card" id="validate-single-card">
-      <h2>Validate One NRIC</h2>
-      <p>Check whether a single NRIC has a valid format and checksum.</p>
+      <div class="nric-card-head">
+        <span class="nric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 19 6v5.2c0 4.3-2.8 8-7 9.8-4.2-1.8-7-5.5-7-9.8V6l7-3Z"/><path d="m8.8 12.2 2.3 2.3 4.2-4.6"/></svg></span>
+        <div>
+          <h2>Validate One NRIC</h2>
+          <p>Check whether a single NRIC has a valid format and checksum.</p>
+        </div>
+      </div>
       <form id="validate-form">
         <label for="validate-nric">NRIC</label>
         <div class="nric-inline-group">
@@ -48,11 +53,16 @@
     </div>
 
     <div class="nric-card" id="validate-file-card">
-      <h2>Validate NRICs in File</h2>
-      <p>
-        Upload a csv file, provide the NRIC column name, and download a csv
-        with a new <code>valid</code> column.
-      </p>
+      <div class="nric-card-head">
+        <span class="nric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8l-5-5Z"/><path d="M14 3v5h5"/><path d="m9 14.6 2.1 2.1 3.9-4.2"/></svg></span>
+        <div>
+          <h2>Validate NRICs in File</h2>
+          <p>
+            Upload a csv file, provide the NRIC column name, and download a csv
+            with a new <code>valid</code> column.
+          </p>
+        </div>
+      </div>
       <form id="validate-file-form">
         <label for="validate-file-input">File (CSV)</label>
         <input
@@ -79,8 +89,13 @@
     </div>
 
     <div class="nric-card" id="generate-single-card">
-      <h2>Generate One NRIC</h2>
-      <p>Create a random NRIC that is either valid or intentionally invalid.</p>
+      <div class="nric-card-head">
+        <span class="nric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.9 8.9h.01M15.1 8.9h.01M12 12h.01M8.9 15.1h.01M15.1 15.1h.01" stroke-width="2.4"/></svg></span>
+        <div>
+          <h2>Generate One NRIC</h2>
+          <p>Create a random NRIC that is either valid or intentionally invalid.</p>
+        </div>
+      </div>
       <form id="generate-form">
         <label for="generate-validity">Validity</label>
         <select id="generate-validity" name="validity">
@@ -93,8 +108,13 @@
     </div>
 
     <div class="nric-card" id="generate-list-card">
-      <h2>Generate NRIC List</h2>
-      <p>Generate multiple NRICs and download as CSV.</p>
+      <div class="nric-card-head">
+        <span class="nric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width="2.4"/></svg></span>
+        <div>
+          <h2>Generate NRIC List</h2>
+          <p>Generate multiple NRICs and download as CSV.</p>
+        </div>
+      </div>
       <form id="generate-list-form">
         <label for="generate-list-count">Count</label>
         <input

@@ -1,0 +1,240 @@
+/* The site's accent colour, and the few places every page uses it.
+
+   PaperMod bundles any stylesheet in assets/css/extended/ after its own CSS, so
+   this file changes the site's look without touching the theme submodule.
+
+   PaperMod itself is black, white and grey. Everything coloured on the site comes
+   from the variables below, so the accent can be changed in one place. Pages with
+   their own stylesheet (static/css/) use the same variables. */
+
+:root {
+    --accent: #2350c2;                       /* links, active states, primary buttons */
+    --accent-hover: #1b3f9c;
+    --on-accent: #fff;                       /* text on an accent fill */
+    --accent-soft: rgba(35, 80, 194, 0.08);  /* tinted surfaces */
+    --accent-line: rgba(35, 80, 194, 0.3);   /* tinted borders */
+    --page-glow: radial-gradient(ellipse 960px 400px at 50% -110px, rgba(35, 80, 194, 0.13), rgba(35, 80, 194, 0));
+}
+
+:root[data-theme="dark"] {
+    --accent: #86a2f2;
+    --accent-hover: #a5baf6;
+    --on-accent: #14161c;
+    --accent-soft: rgba(134, 162, 242, 0.12);
+    --accent-line: rgba(134, 162, 242, 0.35);
+    --page-glow: radial-gradient(ellipse 960px 400px at 50% -110px, rgba(134, 162, 242, 0.13), rgba(134, 162, 242, 0));
+}
+
+/* ── A soft wash of the accent behind the header of every page ──
+   The extra selectors only out-rank the theme's own `background` rules for list
+   pages, which would otherwise clear the image. */
+body,
+body.list,
+[data-theme="dark"] body.list {
+    background-image: var(--page-glow);
+    background-repeat: no-repeat;
+}
+
+::selection {
+    background: var(--accent-line);
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+#theme-toggle:focus-visible,
+.top-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* ── Header ── */
+.logo a,
+#menu a,
+#theme-toggle {
+    transition: color 0.15s;
+}
+
+.logo a:hover,
+#menu a:hover,
+#theme-toggle:hover {
+    color: var(--accent);
+}
+
+#menu .active {
+    border-bottom-color: var(--accent);
+}
+
+/* ── Home: the profile picture, the dots behind it and the social links ── */
+.profile .profile_inner > img {
+    border: 4px solid var(--entry);
+    box-shadow: 0 0 0 1px var(--border), 0 20px 40px -20px var(--accent);
+}
+
+/* The employer logo in the subtitle is black artwork, so flip it on the dark theme.
+   The hue rotation puts its two colours back. */
+[data-theme="dark"] .profile .profile_inner span img {
+    filter: invert(1) hue-rotate(180deg);
+}
+
+/* A field of dots behind the profile, fading out towards the edges */
+.profile {
+    position: relative;
+    isolation: isolate;
+}
+
+.profile::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: -1;
+    background-image: radial-gradient(var(--accent-line) 1px, transparent 1.5px);
+    background-position: center;
+    background-size: 24px 24px;
+    -webkit-mask-image: radial-gradient(ellipse 55% 55% at 50% 45%, #000, transparent 75%);
+    mask-image: radial-gradient(ellipse 55% 55% at 50% 45%, #000, transparent 75%);
+}
+
+.profile .social-icons {
+    display: flex;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.profile .social-icons a {
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    background: var(--entry);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    transition: color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.profile .social-icons a svg {
+    width: 22px;
+    height: 22px;
+}
+
+/* ── Blog list ── */
+.post-entry {
+    transition: transform 0.1s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.entry-header h2 {
+    transition: color 0.2s;
+}
+
+.entry-link:focus-visible {
+    border-radius: var(--radius);
+}
+
+/* ── Posts and pages ── */
+.post-content a {
+    color: var(--accent);
+}
+
+.post-content a:hover {
+    color: var(--accent-hover);
+}
+
+.post-content a code {
+    box-shadow: 0 -1px 0 var(--accent) inset;
+}
+
+.post-content blockquote {
+    padding: 14px 18px;
+    background: var(--accent-soft);
+    border-inline-start-color: var(--accent);
+    border-start-end-radius: var(--radius);
+    border-end-end-radius: var(--radius);
+}
+
+.post-content blockquote > :last-child {
+    margin-bottom: 0;
+}
+
+/* A link that should read as a button: <a class="cta" href="…">…</a> */
+.post-content a.cta {
+    display: inline-block;
+    padding: 12px 24px;
+    color: var(--on-accent);
+    font-weight: 700;
+    background: var(--accent);
+    border-radius: var(--radius);
+    box-shadow: none;
+    transition: background-color 0.15s, transform 0.1s;
+}
+
+.post-content a.cta:hover {
+    background: var(--accent-hover);
+}
+
+.post-content a.cta:active {
+    transform: scale(0.96);
+}
+
+.pagination a {
+    color: var(--on-accent);
+    background: var(--accent);
+}
+
+/* ── Hover states. Only where a pointer can hover, so they don't stick on touch. ── */
+@media (hover: hover) {
+    .profile .social-icons a:hover {
+        color: var(--accent);
+        border-color: var(--accent-line);
+        box-shadow: 0 10px 20px -12px var(--accent);
+        transform: translateY(-2px);
+    }
+
+    .post-entry:hover {
+        border-color: var(--accent-line);
+        box-shadow: 0 12px 28px -20px var(--accent);
+    }
+
+    .post-entry:hover .entry-header h2 {
+        color: var(--accent);
+    }
+
+    .breadcrumbs a:hover,
+    .toc a:hover,
+    .footer a:hover {
+        color: var(--accent);
+    }
+
+    .footer a:hover {
+        border-bottom-color: var(--accent);
+    }
+
+    .post-tags a:hover {
+        color: var(--accent);
+        background: var(--accent-soft);
+        border-color: var(--accent-line);
+    }
+
+    .paginav a:hover {
+        background: var(--accent-soft);
+    }
+
+    .paginav a:hover .title {
+        color: var(--accent);
+    }
+
+    .top-link:hover {
+        color: var(--on-accent);
+        background: var(--accent);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .profile .social-icons a:hover,
+    .post-content a.cta:active {
+        transform: none;
+    }
+}
